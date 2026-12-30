@@ -12,9 +12,11 @@ votre bureau.
 - **La salle montre le travail** : une forge pour les compilations, un stand de tir pour les essais, une carte des étoiles pour les simulations, un
   plateau photo pour les images, une fusée pour un envoi.
 - **La station suit votre ordinateur** : calme au repos, nuit quand plus rien ne bouge depuis un moment, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
-  Processeur, carte graphique, mémoire, disques et réseau ont chacun leur machine dans la salle des machines.
+  Processeur, carte graphique, mémoire, disques (et la place qu'il y reste) et réseau ont chacun leur machine dans la salle des machines ; les options choisissent
+  celles que vous voyez.
 - **Qui prend le plus ?** Un éclair d'or et un chiffre désignent la session qui prend le plus de ressources.
 - **Un guide des animations** : bouton « Animations », en bas à droite. Chaque scène est jouée, avec ce qu'elle représente.
+- **Des notes sur votre bureau** : une session qui a fini en dépose une, avec ses derniers mots. Elle y reste jusqu'à ce que vous la regardiez.
 - **Les messages voyagent** : un développeur en porte un dans une autre salle ; de petits drones portent celui envoyé à plusieurs.
 - **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
 - **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.

@@ -60,7 +60,7 @@ def load(path=None):
             problems.append(t('Wrong value for the setting {0}', k))
         else:
             s[k] = {**default[k], **v} if isinstance(v, dict) else v
-    for k, good in (('sound', _sound), ('sources', _switches), ('window', ('app', 'browser', 'none').__contains__)):
+    for k, good in (('sound', _sound), ('sources', _switches), ('engine_room', _switches), ('window', ('app', 'browser', 'none').__contains__)):
         if not good(s[k]):
             problems.append(t('Wrong value for the setting {0}', k))
             s[k] = default[k]
@@ -77,7 +77,7 @@ def home(settings=None):
 
 
 FROM_THE_PAGE = ('language', 'title', 'badge', 'yellow_alert', 'red_alert', 'max_rooms', 'sleep_after_hours', 'archive_days', 'night_after_minutes',
-                 'away_after_minutes', 'sources', 'sound', 'reserve_computer')
+                 'away_after_minutes', 'sources', 'sound', 'engine_room', 'reserve_computer')
 
 
 def change(settings, values, path=None):

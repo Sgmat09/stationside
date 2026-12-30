@@ -7,7 +7,7 @@
 //   genre=compile|essais|simule|jeu|images|envoi   every room at the same work; genre=tous: one per room
 //   evenement=fini|fini-grand|rate|rate-grand|memoire|memoire-grand   after EVENEMENT_A seconds; several, separated by commas
 //   annonce=1 (to all the other rooms) · annonce=3 (to three)   at the same moment, one drone to each
-//   montre=rien|agents|attend|repond|reserve|message|fini   a single little story, for the guide of the animations
+//   montre=rien|agents|attend|repond|reserve|message|fini|note   a single little story, for the guide of the animations
 //   scenario=tout                          everything, one after the other, in four minutes
 //   amenagement=0 to 7                     every room furnished the same (0 office · 1 corner · 2 shared · 3 lounge · 4 workshop · 5 reading · 6 cockpit · 7 garden)
 //   vitrine=<room>|*                       only that room, or the whole station, without the bars and buttons (the guide shows it so)
@@ -15,7 +15,7 @@
 'use strict';
 const ETAT_EXEMPLE = {
   version: 'exemple', heure: '23:43', enJeu: false, caches: 0, avis: '',
-  pc: { reserve: false, jusqua: null, ralentis: 0, prochain: '20:00', processeur: 34, carte: 22, memoire: 41, disques: [{ nom: 'C:', part: 3 }, { nom: 'D:', part: 18 }], reseau: { recu: 12.4e6, envoye: 8e5 }, regime: 'normal', nuit: false, present: true, retour: null, moments: [{ id: 1, texte: 'every day, from 20:00 to 23:00' }] },
+  pc: { reserve: false, jusqua: null, ralentis: 0, prochain: '20:00', processeur: 34, carte: 22, memoire: 41, disques: [{ nom: 'C:', part: 3, libre: 1.4e12, total: 2e12 }, { nom: 'D:', part: 18, libre: 5.5e11, total: 1e12 }], reseau: { recu: 12.4e6, envoye: 8e5 }, regime: 'normal', nuit: false, present: true, retour: null, moments: [{ id: 1, texte: 'every day, from 20:00 to 23:00' }] },
   sessions: [
     { id: 'analysis', nom: 'Sales data analysis', etat: 'calcul', depuis: '2 h 45', geste: 'Waits for the computation to end',
       agents: [], travaux: [
@@ -47,6 +47,7 @@ const ETAT_EXEMPLE = {
     { id: 'f3', quand: '19:38', jours: 0, session: 'analysis', titre: 'Full test suite', resultat: '2 failures, fixed right away', bon: false },
     { id: 'f2', quand: '17:29', jours: 0, session: 'analysis', titre: 'Forecast over 14 months', resultat: 'Error margin: 2.2%', bon: true },
     { id: 'f1', quand: '11:05', jours: 2, session: 'research', titre: 'Literature review', resultat: '24 sources compared', bon: true } ],
+  notes: [{ id: 'assistant', nom: 'General assistant', date: 1, quand: '17:33', duree: '38 min', erreur: false, texte: 'The three posters are ready, in both languages.' }],
   messages: []
 };
 // What the example makes happen, in a loop (seconds), to show every movement.
@@ -61,7 +62,7 @@ const SCENARIO = { duree: 90, faits: [
   { a: 58, fait: 'pc_reserve', oui: true },               // the human takes the PC: computations slow down
   { a: 70, fait: 'pc_reserve', oui: false },
   { a: 74, fait: 'repond', session: 'website' },
-  { a: 80, fait: 'repos', session: 'mobile' } ] };       // goes to the cafeteria; the loop then restores the starting state
+  { a: 80, fait: 'repos', session: 'mobile', note: 'All tests pass. The start screen now opens twice as fast.' } ] };       // goes to the cafeteria; the loop then restores the starting state
 // Everything the use of the PC changes, one after the other (?scenario=tout)
 const SCENARIO_TOUT = { duree: 240, faits: [
   { a: 6,   fait: 'genres' },                              // one kind of work per room
@@ -82,6 +83,7 @@ const USAGES = { tranquille: [8, 4, 38, 0, 1, 4e4, 1e4], normal: [34, 22, 41, 3,
 const GENRES_EXEMPLE = [['compile', 'Builds the app'], ['simule', 'Simulates the traffic'], ['essais', 'Runs the tests'], ['jeu', 'Tries it out'], ['images', 'Looks at a picture'], ['envoi', 'Publishes the site']];
 // A single little story, for the guide of the animations (montre=…); "rien": ordinary life
 const DEMONSTRATIONS = {
+  note: [{ a: 1, fait: 'repos', session: 'website', note: 'The three mockups are ready. The third one is the easiest to read.' }],
   rien: [], agents: [1, 4, 8].map((a, i) => ({ a, fait: 'agent_arrive', session: 'analysis', agent: { id: 'g' + i, nom: 'helper', geste: 'Writes the code' } })).concat({ a: 34, fait: 'agent_part', session: 'analysis', agent: 'g0' }),
   attend: [{ a: 1, fait: 'attend', session: 'website' }], repond: [{ a: 4, fait: 'repond', session: 'translation' }], reserve: [{ a: 2, fait: 'pc_reserve', oui: true }],
   message: [{ a: 1, fait: 'message', de: 'mobile', vers: 'analysis', texte: 'Are your sales figures final?' }], fini: [{ a: 1, fait: 'fini', session: 'website', titre: 'Three home page mockups', resultat: 'Chosen: the third one' }] };
@@ -94,7 +96,7 @@ const EXEMPLE = (() => {
   for (const f of depart.finis) { f.date = new Date((maintenant - f.jours * 86400) * 1000).setHours(...f.quand.split(':'), 0, 0) / 1000; f.sessionNom = (ETAT_EXEMPLE.sessions.find(s => s.id === f.session) || {}).nom || ''; }
   if (AMENAGEMENTS[Q.get('amenagement')]) AMENAGEMENTS.splice(0, AMENAGEMENTS.length, AMENAGEMENTS[Q.get('amenagement')]);   // a single one chosen: every room has it
   if (Q.get('eteintes') === '0') depart.eteintes = [];
-  const usage = (e, r) => { e.pc.regime = r; const [p, c, m, C, D, recu, envoye] = USAGES[r]; Object.assign(e.pc, { processeur: p, carte: c, memoire: m, disques: [{ nom: 'C:', part: C }, { nom: 'D:', part: D }], reseau: { recu, envoye } }); }, dorment = e => { for (const s of e.sessions) if (s.etat !== 'attend') Object.assign(s, { etat: 'repos', geste: '', genre: '', agents: [], travaux: [] }); };
+  const usage = (e, r) => { e.pc.regime = r; const [p, c, m, C, D, recu, envoye] = USAGES[r]; Object.assign(e.pc, { processeur: p, carte: c, memoire: m, disques: e.pc.disques.map((d, i) => ({ ...d, part: i ? D : C })), reseau: { recu, envoye } }); }, dorment = e => { for (const s of e.sessions) if (s.etat !== 'attend') Object.assign(s, { etat: 'repos', geste: '', genre: '', agents: [], travaux: [] }); };
   const auTravail = (e, quoi) => e.sessions.forEach((s, i) => { const [genre, geste] = GENRES_EXEMPLE.find(g => g[0] === quoi) || GENRES_EXEMPLE[i % GENRES_EXEMPLE.length], vite = genre === 'images' || genre === 'envoi'; Object.assign(s, { genre, geste, question: '', etat: vite ? 'travail' : 'calcul' });
     if (vite) s.travaux = []; else s.travaux = [{ nom: 'genre-' + i, titre: geste, fraction: .08 + (i * .37) % .85, fin: '00:40', coeurs: [8, 3, 5, 1][i % 4], mesure: '', pourquoi: 'The computation is moving, the session waits for it', couleur: 'bon', etapes: [], journal: [] }]; if (!s.agents.length) s.agents = [{ id: 'g' + i, nom: 'helper', geste }]; });
   const calme = Q.get('regime') === 'tranquille' || Q.has('nuit') && Q.get('nuit') !== '0'; // nothing runs: no comings and goings either
@@ -127,7 +129,7 @@ const EXEMPLE = (() => {
     else if (f.fait === 'agent_part') s.agents = s.agents.filter(a => a.id !== f.agent);
     else if (f.fait === 'attend') { regle('attend', ''); s.question = 'Which mockup do you prefer?'; }
     else if (f.fait === 'repond') regle('travail', 'Back to work');
-    else if (f.fait === 'repos') regle('repos', '');
+    else if (f.fait === 'repos') { regle('repos', ''); s.genre = ''; s.agents = []; if (f.note) { s.travaux = []; e.notes = [{ id: s.id, nom: s.nom, date: maintenant + t, quand: e.heure, duree: '40 min', erreur: false, texte: f.note }, ...e.notes.filter(n => n.id !== s.id)]; } }
     else if (f.fait === 'fini') { s.travaux = s.travaux.filter(w => w.titre !== f.titre); e.finis.unshift({ id: 'fini' + tour, quand: e.heure, date: maintenant + t, session: s.id, sessionNom: s.nom, titre: f.titre, resultat: f.resultat, bon: true, duree: 40 * 60 }); }
   };
   return {
@@ -145,6 +147,7 @@ const EXEMPLE = (() => {
       else if (o.quoi === 'rendre') { main = false; reserver(false); }
       else if (o.quoi === 'prevoir') { if (o.de === o.a) return { ok: false, erreur: T('the start and the end are at the same time') }; e.pc.moments.push({ id: Date.now(), texte: T`${o.jours.length ? o.jours.map(j => JOURS[j]()).join(', ') : T('next time')}, from ${o.de} to ${o.a}` }); }
       else if (o.quoi === 'oublier') e.pc.moments = e.pc.moments.filter(m => m.id !== o.id);
+      else if (o.quoi === 'vu') e.notes = e.notes.filter(n => !(o.notes[n.id] >= n.date));
       return { ok: true, erreur: '' };
     }
   };

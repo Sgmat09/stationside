@@ -212,6 +212,10 @@ class Server(http.server.ThreadingHTTPServer):
         with self.loop.work:
             if what == 'settings':
                 self.change(d.get('values'))
+            elif what == 'seen':
+                if not isinstance(d.get('notes'), dict) or not d['notes'] or not all(map(number, d['notes'].values())):
+                    raise ValueError(texts.t('Unknown note'))
+                engine.forget_notes(d['notes'])
             elif what in ('reserve', 'release', 'schedule', 'unschedule'):
                 r = engine.reserve
                 if not r.available:

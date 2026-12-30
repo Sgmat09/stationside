@@ -199,7 +199,7 @@ MODULES.push((() => {
 
   // What has just happened, from two successive readings
   function guette(av, n, direct) {
-    const m = n.pc.memoire, joue = !!av && !direct, neufs = new Map(); for (const f of n.finis) { if (connus.has(f.id)) continue; connus.add(f.id); if (!joue || f.date !== null && n.maintenant-f.date > 900) continue; const g = f.duree >= 3600, id = f.session || '#sans', q = neufs.get(id); if (!q || g && !q.grand) neufs.set(id, { genre: f.bon ? 'fete' : 'panne', id, grand: g }); }
+    const m = vuM('memory') ? n.pc.memoire : null, joue = !!av && !direct, neufs = new Map(); for (const f of n.finis) { if (connus.has(f.id)) continue; connus.add(f.id); if (!joue || f.date !== null && n.maintenant-f.date > 900) continue; const g = f.duree >= 3600, id = f.session || '#sans', q = neufs.get(id); if (!q || g && !q.grand) neufs.set(id, { genre: f.bon ? 'fete' : 'panne', id, grand: g }); }
     for (const e of n.sessions) { const a = av && av.par.get(e.id); for (const t of e.travaux) { if (!bloqueT(t)) continue; const cle = e.id+'/'+t.nom, vu = alertesVues.get(cle); alertesVues.set(cle, temps); if (!joue || !a || neufs.has(e.id) || vu !== undefined && temps-vu < 600) continue; if (a.travaux.some(q => q.nom === t.nom && !bloqueT(q))) neufs.set(e.id, { genre: 'panne', id: e.id, grand: false }); } }
     for (const sc of neufs.values()) if (sc.genre === 'fete' || salle(sc.id)) lance(sc);
     const haut = m >= 96 && !mem96, plein = m >= 90 && !mem90; if (m === null) { /* no measurement */ } else { if (m >= 96) mem96 = true; else if (m < 91) mem96 = false; if (m >= 90) mem90 = true; else if (m < 85) mem90 = false; } if (joue && (haut || plein)) lance({ genre: 'memoire', id: '#machines', grand: haut });
@@ -223,7 +223,8 @@ MODULES.push((() => {
 
   return {
     nom: 'moments',
-    batis() { moiToujours = true; reglages(); meubleQuartiers(); const b = salle('#bureau'); panneau = TR(repere(b), b.l-1.38, 0, -.17); for (const sc of [...petites, grande]) if (sc && sc.genre === 'memoire' && sc.parti) sc.appel = true; },
+    batis() { moiToujours = true; reglages(); meubleQuartiers(); const b = salle('#bureau'); panneau = TR(repere(b), b.l-1.38, 0, -.17); if (!vuM('memory')) { const m = q => q.genre === 'memoire'; petites.filter(m).forEach(finit); petites = petites.filter(q => !m(q)); file = file.filter(q => !m(q)); if (grande && m(grande)) { finit(grande); grande = null; } }   // the stack has just been hidden
+      for (const sc of [...petites, grande]) if (sc && sc.genre === 'memoire' && sc.parti) sc.appel = true; },
     recu(av, n, direct) {
       if (direct) { oublie(); occupe = pcPris ? 1 : 0; dossierFin = 0; if (moi && !n.pc.present) { moi.lit = { a: 1, s: n.pc.nuit ? 1 : 0, t: 0 }; borde(moi); confie(moi, absence(moi)); } }
       guette(av, n, direct); if (n.pc.retour && n.pc.present) accueille(n.pc.retour);

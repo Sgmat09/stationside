@@ -26,5 +26,13 @@
     "arrivals": true,
     "ambience": false
   },
+  "engine_room": {
+    "processor": true,
+    "graphics": true,
+    "memory": true,
+    "disks": true,
+    "space": true,
+    "network": true
+  },
   "reserve_computer": false
 }

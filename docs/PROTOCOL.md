@@ -50,6 +50,9 @@ A task `done` or `failed` is carried to the archives; it can then be removed fro
 A report not rewritten for ten minutes is shown idle, unless its `pid` is alive or it waits for the human. After a day (`sleep_after_hours`) the room goes dark; after
 seven days it disappears. The file is never deleted by the engine, except when `closed` for a day.
 
+A session that goes from `working` or `running` to `idle`, after at least a minute of work, leaves a note on the human's desk: the title and `result` of its last
+finished task, or its `activity`. It stays until the human looks at it. So say `idle` when you have finished; `closed` removes the room without a note.
+
 ### Four ways to send it
 
 - **The file**, from any language.
@@ -76,7 +79,8 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   playing,                 // a full-screen program is in front: the page freezes to leave it the graphics card
   settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here
   pc: { cpu, gpu, memory,  // 0 to 100; gpu may be null
-        disks: [{ name, load }],      // "C:" or "sda"; 0 to 100: the share of the time it works. Empty when unknown (always, on macOS)
+        disks: [{ name, load, free, total }],   // "C:" or "sda"; 0 to 100: the share of the time it works. Empty when unknown (always, on macOS);
+                                      // free, total: bytes, null when unknown
         network: { received, sent },  // bytes per second through the real network cards; null when unknown
         heaviest,          // id of the room that uses the most of the processor, graphics card or memory; null below 5%
         level,             // "calm", "normal", "busy" (yellow alert), "full" (red alert)
@@ -92,6 +96,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   sleeping: [{ id, name, since }],
   done: [{ id, when, date, duration, room, room_name, title, result, ok }],      // most recent first
   messages: [{ id, from, to, text, date }],                                      // last ten minutes
+  notes: [{ id, name, date, when, worked, error, text }],                        // left on the desk by the sessions that have finished (id: the room), most recent first
   hidden, notice }         // number of tasks left out; one sentence when something could not be read
 ```
 
@@ -101,6 +106,8 @@ worked out by the engine, `announced` keeps the one the session gave. `no_dev`: 
 `POST action` → `{ ok, error }`: `{do:"reserve", seconds}` (null: until released) · `{do:"release"}` · `{do:"schedule", from:"20:00", to:"23:00",
 days:[0..6]}` (0: Monday; empty: next time only) · `{do:"unschedule", id}` · `{do:"compact"}` · `{do:"expand"}` · `{do:"folder"}` ·
 `{do:"settings", values:{…}}` (keys of `settings.json`; saved there and used at once).
+
+`{do:"seen", notes:{id: date}}`: these notes have been looked at; a newer note of the same session stays.
 
 `{do:"show"}` brings the window to the front.
 

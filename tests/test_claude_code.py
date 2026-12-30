@@ -101,6 +101,26 @@ class Texts(unittest.TestCase):
                 self.assertEqual(cc.final_question(text), expected)
         self.assertLessEqual(len(cc.final_question('I wonder ' + 'really ' * 80 + 'if so?')), 200)
 
+    def test_whole_message(self):
+        text = '**Done**, see [the page](x/y.md).\n\n## Title\n- all `good`\n| a | b |\n|---|---|\n1. end\n```py\nx\n```'
+        self.assertEqual('Done, see the page. Title all good end', cc.whole(text))
+        self.assertLessEqual(len(cc.whole('word ' * 300)), 420)
+
+    def test_messages_of_the_human(self):
+        c = cc.Conversation('x')
+        queued = lambda kind, s: dict(type='attachment', timestamp=f'2026-01-01T00:00:{s}Z', attachment=dict(type='queued_command', prompt='x', origin=dict(kind=kind)))
+        c.take(lines(dict(type='user', origin=dict(kind='human'), timestamp='2026-01-01T00:00:10Z', message=dict(content='<system-reminder>x</system-reminder> Thanks'))).encode())
+        first = c.human
+        c.take(lines(queued('human', 30), queued('peer', 50)).encode())
+        self.assertEqual((cc.date_of('2026-01-01T00:00:10Z'), 20), (first, c.human - first))
+
+    def test_a_new_turn_after_an_error(self):
+        c = cc.Conversation('x')
+        c.take(lines(dict(type='user', timestamp='2026-01-01T00:00:10Z', message=dict(content='Do it')),
+                     dict(type='assistant', isApiErrorMessage=True, timestamp='2026-01-01T00:00:20Z', message=dict(content=[dict(type='text', text='Limit')])),
+                     dict(type='user', timestamp='2026-01-01T09:00:00Z', message=dict(content='Again'))).encode())
+        self.assertEqual((cc.date_of('2026-01-01T09:00:00Z'), ''), (c.turn, c.error))
+
     def test_dates(self):
         self.assertEqual(cc.date_of('1970-01-02T00:00:00.000Z'), 86400)
         self.assertEqual([cc.date_of(x) for x in (None, '', 'yesterday', 3)], [0] * 4)
@@ -176,7 +196,7 @@ class Sessions(Case):
         self.assertEqual((s['answered']['activity'], s['error']['activity']), ('Reads the code', 'Stopped on an error'))
         self.assertAlmostEqual(time.time() - s['question']['since'], 7800, delta=5)
         self.assertEqual(s['rest']['aliases'], ['local_rest', '\\\\.\\pipe\\msg-rest'])
-        self.assertEqual(set(s['rest']), {'id', 'name', 'state', 'activity', 'question', 'kind', 'agents', 'tasks', 'messages', 'pid', 'since', 'updated', 'started', 'aliases'})
+        self.assertEqual(set(s['rest']), {'id', 'name', 'state', 'activity', 'question', 'kind', 'agents', 'tasks', 'messages', 'pid', 'since', 'updated', 'started', 'aliases', 'last'})
 
     def test_without_status(self):
         self.assertEqual(self.one(told('Do it', 60), tool('Bash', dict(command='ls')), status=None)['state'], 'working')

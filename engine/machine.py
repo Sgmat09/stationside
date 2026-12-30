@@ -19,6 +19,7 @@ from collections import deque
 
 from .processes import MAC, WINDOWS
 
+SPACE_S = 30  # what is left on the disks changes slowly
 SMOOTH_S = 20  # every load is the average of these last seconds
 JUDGE_S = 10  # no level before the load has been seen for that long
 BACK_S = 3 * 60  # how long a return is announced
@@ -129,6 +130,7 @@ class Machine:
         self._settings, self._probe = settings, probe or _Probe()
         self.ignore = set()  # our own window
         self.shares, self._disks, self._network, self._read = Shares(), [], None, {}
+        self._space, self._space_read = {}, None  # what is left on the disks, and when it was read
         self._measured = time.monotonic()
         self._cpu, self._gpu, self._memory, self._playing = Average(), Average(), 0, False
         self._level, self._judged, self._calm = 1, False, None  # "normal" until the load has been seen
@@ -178,6 +180,8 @@ class Machine:
         if disks is not None:
             before = dict(self._disks)
             self._disks = [(name, soften(before.get(name), load, elapsed)) for name, load in disks]
+            if disks and (self._space_read is None or clock - self._space_read >= SPACE_S):
+                self._space, self._space_read = self._probe.space([name for name, _ in disks]), clock
         elif clock - self._read.get("disks", clock) > SMOOTH_S:
             self._disks = []
         if network is not None:
@@ -233,10 +237,20 @@ class Machine:
                 self._calm = now
         gpu = self._gpu.value
         return dict(cpu=round(self._cpu.value or 0), gpu=None if gpu is None else round(gpu), memory=round(self._memory), level=level,
-                    disks=[dict(name=name, load=round(load)) for name, load in self._disks],
+                    disks=[dict(name=name, load=round(load), **dict(zip(("free", "total"), self._space.get(name, (None, None))))) for name, load in self._disks],
                     network=self._network and dict(zip(("received", "sent"), map(round, self._network))),
                     night=self._calm is not None and now - self._calm >= 60 * self._setting("night_after_minutes", 20),
                     present=self._absence is None, playing=self._playing)
+
+
+def room_left(places):
+    """[path] -> (bytes free, bytes in all) of all of them together, or None when one does not answer."""
+    try:
+        found = [shutil.disk_usage(p) for p in places]
+    except OSError:
+        return None
+    total = sum(u.total for u in found)
+    return (sum(u.free for u in found), total) if total else None
 
 
 def _total(rates):
@@ -247,6 +261,7 @@ def _total(rates):
 # What a probe reads: cpu() and memory(), 0 to 100; gpu(ignored pids), 0 to 100 or None; gesture(): None or (seconds without touching
 # anything or None, locked); front(): None or (pid of the program in front, it fills the screen); then, None when it cannot be read:
 # gpu_by_program(), {pid: {engine: 0 to 100}} at the last gpu(); disks(), [(name, 0 to 100: share of the time it works)];
+# space(names of disks), {name: (bytes free, bytes in all)}, only those that answer;
 # network(), (bytes received, bytes sent) per second, real cards only; total_memory(), in bytes, or 0.
 
 if WINDOWS:
@@ -459,6 +474,10 @@ if WINDOWS:
         def disks(self):
             return self._drives.read(())
 
+        def space(self, names):
+            found = {name: room_left([letter + "\\" for letter in name.split()]) for name in names}  # "D: E:", one disk
+            return {name: v for name, v in found.items() if v}
+
         def network(self):
             return _total(self._net.per_second(_cards(), time.monotonic()))
 
@@ -554,6 +573,9 @@ class _Background:
     def disks(self):
         return None
 
+    def space(self, names):
+        return {}
+
     def network(self):
         return None
 
@@ -598,6 +620,35 @@ class _Linux(_Background):
     @staticmethod
     def _real_disk(name):
         return os.path.exists(f"/sys/block/{name}/device")  # no partition, nor loop, zram, dm…
+
+    def space(self, names):
+        places = self.places(_file("/proc/self/mounts"), self._disk_of)
+        found = {name: room_left(places[name]) for name in names if name in places}
+        return {name: v for name, v in found.items() if v}
+
+    @staticmethod
+    def places(text, disk_of):
+        """/proc/self/mounts -> {disk: [one folder per file system]}: the same one is often mounted several times."""
+        seen, out = set(), {}
+        for r in (line.split() for line in text.splitlines()):
+            if len(r) > 3 and r[0].startswith("/dev/") and "ro" not in r[3].split(","):  # (what cannot be written to is always full)
+                device = os.path.realpath(r[0])
+                disk = device not in seen and disk_of(os.path.basename(device))
+                seen.add(device)
+                if disk:
+                    out.setdefault(disk, []).append(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), r[1]))  # "\040": a space
+        return out
+
+    @classmethod
+    def _disk_of(cls, name, depth=0):
+        """The real disk under a partition, an encrypted or a grouped volume (the first one, when it lies on several)."""
+        if cls._real_disk(name):
+            return name
+        under = sorted(os.path.basename(p) for p in glob.glob(f"/sys/class/block/{glob.escape(name)}/slaves/*"))
+        if under and depth < 5:
+            return cls._disk_of(under[0], depth + 1)
+        parent = os.path.basename(os.path.dirname(os.path.realpath(f"/sys/class/block/{name}")))
+        return parent if cls._real_disk(parent) else None
 
     @staticmethod
     def busy_time(text, real):

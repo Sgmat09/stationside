@@ -1,6 +1,6 @@
 """The state shown by the page (docs/PROTOCOL.md, part 2), made from the sources, the computer and what is remembered.
 
-Remembered in <home>: rooms.json (order of the rooms), done.json (archives), tasks.json (pace of the running tasks), rhythm.json (absence, night)."""
+Remembered in <home>: rooms.json (order of the rooms), done.json (archives), notes.json (left by the sessions that have finished), tasks.json (pace of the running tasks), rhythm.json (absence, night)."""
 import importlib
 import os
 import threading
@@ -16,6 +16,7 @@ LIGHT, FULL = 3, 15      # seconds between two readings; between two readings of
 MESSAGES = 600           # a message is told for ten minutes
 KIND_HELD = 30           # a kind of work is seen at least this long
 KEPT_DAYS = config.LIMITS['archive_days'][1]  # the archives are erased after that; the setting only says what is shown
+NOTE_CALM, NOTE_WORK, NOTES_MAX = 5, 60, 30  # a note: after this calm, for a work of at least a minute
 BUSY = 0.3               # cores: from there, a program left by an idle session is at work
 
 
@@ -35,7 +36,7 @@ def complete(s, now):
     if not isinstance(s, dict) or not isinstance(s.get('id'), str):
         raise ValueError('a session needs an id')
     updated = s.get('updated') or now
-    out = {**dict(name=s['id'], state='working', activity='', question='', kind='', within='', aliases=[], pid=0, silent=False), **s, 'updated': updated, 'since': s.get('since') or updated}
+    out = {**dict(name=s['id'], state='working', activity='', question='', kind='', within='', aliases=[], pid=0, silent=False, last=None), **s, 'updated': updated, 'since': s.get('since') or updated}
     if out['state'] not in ('working', 'running', 'waiting', 'idle', 'closed'):
         raise ValueError(f'unknown state: {out["state"]}')
     out['agents'] = [{**dict(id=str(i), name='Agent', activity=''), **a} for i, a in enumerate(s.get('agents') or [])]
@@ -113,6 +114,13 @@ class Engine:
                          and 0 < a['date'] < time.time() + 86400 and 'ok' in a and 'duration' in a
                          and all(isinstance(a.get(k), str) for k in ('title', 'result', 'room', 'room_name'))}
         self.tasks, self.rhythm = Tasks(read('tasks')), read('rhythm')
+        number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        kept = {k: v if isinstance(v, dict) else {} for k, v in ((k, read('notes').get(k)) for k in ('notes', 'working'))}
+        self.notes = {i: n for i, n in kept['notes'].items() if isinstance(n, dict) and number(n.get('date')) and number(n.get('worked'))
+                      and isinstance(n.get('error'), bool) and all(isinstance(n.get(k), str) for k in ('name', 'text'))}
+        self.working = {i: v for i, v in kept['working'].items() if number(v)}  # session at work → since when
+        self.calm, self.seen_working = {}, {}  # just quiet → since when; at work → seen so for the last time
+        self.asked, self.errors = {}, {}  # waiting for the human → date of its question; date of the last error already counted
         self.machine = Machine(settings, self.rhythm)
         self.reserve = Reserve(home, bool(settings['reserve_computer']))
         self.window, self.trouble, self.last, self.kinds, self.sent = None, {}, {}, {}, {}
@@ -212,6 +220,7 @@ class Engine:
                 rooms[i] = room
             else:
                 del sessions[i]
+        self.attempt('notes', lambda: self.take_notes(now, sessions, rooms))
         for i in [i for i in self.kinds if i not in rooms]:
             del self.kinds[i]
         since = {i: x.get('since') or now for i, x in sessions.items()}
@@ -233,7 +242,7 @@ class Engine:
                     settings=self.public_settings(),
                     pc=dict(pc, heaviest=self.machine.shares.heaviest(lit), back=back, **self.reserve.state(now)), rooms=[rooms[i] for i in self.in_order(lit)],
                     sleeping=[dict(id=i, name=rooms[i]['name'], since=rooms[i]['since']) for i in sorted(rooms, key=lambda i: -since[i]) if i not in lit],
-                    done=self.done(now), messages=self.messages(now, sessions), hidden=0, notice=self.notice())
+                    done=self.done(now), messages=self.messages(now, sessions), notes=self.shown_notes(now, rooms), hidden=0, notice=self.notice())
 
     def public_settings(self):
         shown = {k: v for k, v in self.settings.items() if k not in ('home', 'port', 'window', 'problems')}
@@ -287,6 +296,73 @@ class Engine:
         return [dict(a, id=i, when=time.strftime('%H:%M' if time.localtime(a['date'])[:3] == today else '%d/%m', time.localtime(a['date'])))
                 for i, a in sorted(self.archives.items(), key=lambda x: -x[1]['date']) if now - a['date'] <= self.settings['archive_days'] * 86400]
 
+    def take_notes(self, now, sessions, rooms):
+        """A session that has finished leaves a note, kept until the human looks at it (the page says so: seen) or answers the session.
+        Not for an answer of less than a minute, nor when the human stopped it, nor when only a program left behind has moved while the
+        session said nothing; one that asks something already stands in front of the desk."""
+        for i, r in rooms.items():
+            last = self.last_word(sessions[i])
+            if i in self.notes and last['human'] > self.notes[i]['date']:
+                del self.notes[i]
+            asked = None if r['state'] == 'waiting' else self.asked.pop(i, None)
+            known = self.errors.setdefault(i, last['date'] if last['error'] else 0)
+            if r['state'] in ('working', 'running'):
+                self.working.setdefault(i, now if last['over'] else min(now, last['turn'] or now))
+                if asked is not None and last['human'] > asked:  # answered: the time spent waiting does not count
+                    self.working[i] = min(now, last['human'])
+                self.seen_working[i] = now
+                self.calm.pop(i, None)
+            elif r['state'] == 'waiting':  # its start is kept: it may go on by itself and finish without asking again
+                self.calm.pop(i, None)
+                self.asked.setdefault(i, last['date'])
+                continue
+            elif sessions[i].get('silent'):  # nobody knows whether it has finished
+                self.calm.pop(i, None), self.working.pop(i, None)
+                continue
+            if last['quick'] and last['date'] > known:  # stopped as soon as it woke up, between two readings
+                self.working.setdefault(i, last['date'])
+            if r['state'] == 'idle' and i in self.working and now - self.calm.setdefault(i, now) >= NOTE_CALM:
+                self.errors[i] = last['date'] if last['error'] else known
+                self.finished(i, r['name'], last, self.working.pop(i), self.calm.pop(i), self.seen_working.pop(i, 0))
+        for kept in (self.working, self.calm, self.seen_working, self.asked, self.errors):  # closed in the middle of its work
+            for i in [i for i in kept if i not in rooms]:
+                del kept[i]
+        recent = sorted(((i, n) for i, n in self.notes.items() if now - n['date'] <= KEPT_DAYS * 86400), key=lambda x: -x[1]['date'])
+        self.notes = dict(recent[:NOTES_MAX])
+
+    @staticmethod
+    def last_word(x):
+        """What the session said last. A source may give it: last = {text, error, date, turn: start of its last work, over: that work is over,
+        human: date of the last message of the human}. Otherwise: the result of its last finished task."""
+        if isinstance(x.get('last'), dict):
+            last = {**dict(text='', error=False, date=x['updated'], turn=0, over=False, human=0), **x['last']}
+            return dict(last, spoke=bool(last['text'] or last['error']), quick=bool(last['error']))
+        ended = max((y for y in x['tasks'] if y['state'] != 'running'), key=lambda y: y.get('ended') or y['updated'], default=None)
+        text = ' · '.join(v for v in (ended['title'], ended['result']) if v) if ended else x.get('activity') or ''
+        return dict(text=text, error=bool(ended) and ended['state'] == 'failed', date=x['updated'], turn=0, over=False, human=0, spoke=True, quick=False)
+
+    def finished(self, i, name, last, start, calm, seen):
+        """start may come from a run before this one; seen: its last time at work, 0 if that was before this run."""
+        before = self.notes.get(i)
+        if last['turn'] > start and last['human'] >= last['turn'] or not seen and last['human'] > start:  # the human spoke to it meanwhile: only what it did since counts
+            start, before = last['turn'], None
+        if not last['spoke'] or last['date'] < start - 1:
+            return
+        end = max(start, min(calm, max(last['date'], seen)))
+        if end - start >= NOTE_WORK or last['error'] or before:
+            self.notes[i] = dict(name=name, date=end, worked=max(end - start, before['worked'] if before else 0), error=bool(last['error']), text=last['text'])
+
+    def forget_notes(self, seen):
+        """The human has looked at them: {session: date of the note seen}. A newer one, not seen yet, stays."""
+        self.notes = {i: n for i, n in self.notes.items() if not (i in seen and n['date'] <= seen[i])}
+
+    def shown_notes(self, now, rooms):
+        """Most recent first; the one of a session back at work waits until it has finished."""
+        today = time.localtime(now)[:3]
+        return [dict(id=i, name=rooms[i]['name'] if i in rooms else n['name'], date=n['date'], error=n['error'], text=n['text'], worked=duration(n['worked']) if n['worked'] >= 60 else '',
+                     when=time.strftime('%H:%M' if time.localtime(n['date'])[:3] == today else '%d/%m', time.localtime(n['date'])))
+                for i, n in sorted(self.notes.items(), key=lambda x: -x[1]['date']) if i not in rooms or rooms[i]['state'] == 'idle']
+
     def messages(self, now, sessions):
         names = {}
         for i, x in sessions.items():
@@ -321,7 +397,7 @@ class Engine:
     def save(self):
         if not self.keep:
             return
-        for name, d in (('rooms', dict(order=self.order)), ('done', self.archives), ('tasks', self.tasks.known if self.tasks.changed else None), ('rhythm', self.machine.keep())):
+        for name, d in (('rooms', dict(order=self.order)), ('done', self.archives), ('notes', dict(notes=dict(self.notes), working=dict(self.working))), ('tasks', self.tasks.known if self.tasks.changed else None), ('rhythm', self.machine.keep())):
             if d is not None and (name == 'tasks' or self.saved.get(name) != d):
                 try:
                     config.write_json(os.path.join(self.home, name + '.json'), d)

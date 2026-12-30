@@ -40,6 +40,113 @@ class Base(unittest.TestCase):
         os.utime(os.path.join(self.home, 'reports', id + '.json'), (now - seconds,) * 2)
 
 
+class Notes(Base):
+    """What a finished session leaves on the desk."""
+
+    def setUp(self):
+        super().setUp()
+        self.now, self.e, self.there = 1_800_000_000.0, self.engine(), []
+        self.e.keep, self.e.sources = False, [('claude_code', type('S', (), {'read': lambda _, now: self.there})())]
+
+    def see(self, state, after=0, **last):
+        """A reading of the engine, `after` seconds later; dates of `last`: seconds before then."""
+        self.now += after
+        last = {**dict(text='Done', error=False, date=0, turn=0, human=1e6, over=bool(state == 'idle')), **last}
+        last.update({k: self.now - last[k] for k in ('date', 'turn', 'human')})
+        self.there = [dict(id='s', name='Session', state=state, last=last)]
+        return self.e.compose(self.now, self.e.sessions(self.now))['notes']
+
+    def finish(self, worked, **last):
+        self.see('working', text='', turn=worked)
+        self.see('idle', 1, **last)
+        return self.see('idle', 6, **{k: v + 6 if k in ('date', 'turn', 'human') else v for k, v in dict(dict(date=0, turn=worked), **last).items()})
+
+    def test_left_then_seen(self):
+        self.assertEqual([], self.see('idle'))  # never seen at work
+        n, = self.finish(600)
+        self.assertEqual(('s', 'Session', 'Done', False, '10 min'), (n['id'], n['name'], n['text'], n['error'], n['worked']))
+        self.assertEqual([], self.see('working', 5, text='', turn=0))  # woken up: the note waits
+        self.assertEqual('Done', self.see('idle', 5, turn=5, text='Again')[0]['text'])  # quiet for a moment only: still the one before
+        n, = self.see('idle', 6, turn=11, date=6, text='Again')
+        self.assertEqual('Again', n['text'])
+        self.e.forget_notes({'s': n['date'] - 1})
+        self.assertEqual(['s'], list(self.e.notes))  # a newer one than the one looked at
+        self.e.forget_notes({'s': n['date'], 'other': 1})
+        self.assertEqual({}, self.e.notes)
+
+    def test_none(self):
+        self.assertEqual([], self.finish(20))                       # less than a minute
+        self.assertEqual([], self.finish(600, text=''))             # stopped by the human
+        self.assertEqual([], self.finish(600, human=9, turn=9))     # answered between two readings
+        self.assertEqual([], self.finish(600, date=900, over=True))  # only a program left behind has moved
+        self.see('working', 5, text='', turn=600)
+        self.assertEqual([], self.see('waiting', 5))
+        self.e.working = {'s': self.now - 40000}  # from the run before: answered, then woken up by itself
+        self.e.seen_working = {}
+        self.see('idle', date=0, turn=10, human=500)
+        self.assertEqual([], self.see('idle', 6, date=6, turn=16, human=506))
+
+    def test_question(self):
+        self.see('working', text='', turn=600)
+        self.see('waiting', 1, text='Do I publish?')
+        self.see('working', 3000, text='', turn=0)       # goes on by itself, and does not ask again
+        self.see('idle', 20, text='All done', turn=20)
+        n, = self.see('idle', 6, text='All done', turn=26, date=6)
+        self.assertEqual('All done', n['text'])
+        self.assertEqual([], self.see('waiting', 5, text='Do I publish?'))
+        self.assertIn('s', self.e.notes)                 # hidden, not lost
+        self.see('working', 36000, text='', human=2, turn=2)
+        self.see('idle', 90, human=92, turn=92)
+        n, = self.see('idle', 6, human=98, turn=98, date=6)
+        self.assertEqual('1 min', n['worked'])           # the time spent waiting for the answer does not count
+
+    def test_error_never_seen_at_work(self):
+        self.see('idle', date=900)
+        self.see('idle', 60, text='', error=True)
+        n, = self.see('idle', 6, text='', error=True, date=6)
+        self.assertTrue(n['error'])
+        self.e.forget_notes({'s': n['date']})
+        self.see('idle', 15, text='', error=True, date=21)
+        self.assertEqual([], self.see('idle', 15, text='', error=True, date=36))  # looked at: it does not come back
+
+    def test_answered(self):
+        self.finish(600)
+        self.assertEqual([], self.see('idle', 30, human=2, date=40, turn=640))
+
+    def test_error_even_quick(self):
+        n, = self.finish(5, text='', error=True)
+        self.assertEqual((True, ''), (n['error'], n['worked']))
+
+    def test_finished_while_nobody_was_reading(self):
+        self.e.working = {'s': self.now - 40000}  # from the run before
+        self.see('idle', date=39400, turn=40000, human=40000)
+        n, = self.see('idle', 6, date=39406, turn=40006, human=40006)
+        self.assertEqual((self.now - 39406, '10 min'), (n['date'], n['worked']))
+
+    def test_kept_from_one_start_to_the_next(self):
+        self.finish(600)
+        self.e.keep = True
+        self.e.save()
+        e = self.engine()
+        self.assertEqual(self.e.notes, e.notes)
+        config.write_json(os.path.join(self.home, 'notes.json'), {'notes': {'a': 3, 'b': {'name': 1}}, 'working': []})
+        e = self.engine()
+        self.assertEqual(({}, {}), (e.notes, e.working))
+
+    def test_report(self):
+        """A report has no last message: the result of its last task."""
+        e, now = self.engine(), time.time()
+        self.report('r', name='Agent', state='working', tasks=[dict(id='t', title='Tests', progress=.5)])
+        e.compose(now, e.sessions(now))
+        self.report('r', state='idle', tasks=[dict(id='t', state='done', result='All passed')])
+        e.working['r'] = now - 300
+        self.age('r', 0, now + 2)
+        e.compose(now + 3, e.sessions(now + 3))
+        n, = e.compose(now + 9, e.sessions(now + 9))['notes']
+        self.assertEqual(('r', 'Agent', False, '5 min'), (n['id'], n['name'], n['error'], n['worked']))
+        self.assertIn('All passed', n['text'])
+
+
 class Reports(Base):
     def test_merge(self):
         self.report('a', name='One', tasks=[dict(id='t', title='T', progress='1/4')], agents=[dict(id='h', name='H', activity='x')])
@@ -369,7 +476,7 @@ class Settings(Base):
         config.change(s, {'sound': {'on': True}, 'yellow_alert': 40}, path)
         self.assertEqual((s['sound']['on'], s['sound']['volume'], s['yellow_alert'], config.read_json(path)['home']), (True, .2, 40, 'kept'))
         before = config.read_json(path)
-        for wrong in ({}, {'home': '/x'}, {'port': 1}, {'yellow_alert': 'a'}, {'red_alert': 900}, {'sound': 3}, {'sound': {'volume': 7}}, {'sound': {'on': 'yes'}}, {'sources': {'reports': 'no'}}, {'x': 1}, [], None):
+        for wrong in ({}, {'home': '/x'}, {'port': 1}, {'yellow_alert': 'a'}, {'red_alert': 900}, {'sound': 3}, {'sound': {'volume': 7}}, {'sound': {'on': 'yes'}}, {'sources': {'reports': 'no'}}, {'engine_room': {'disks': 1}}, {'engine_room': 2}, {'x': 1}, [], None):
             with self.assertRaises(ValueError, msg=wrong):
                 config.change(s, wrong, path)
         self.assertEqual(config.read_json(path), before)
@@ -439,6 +546,11 @@ class Web(Base):
         self.loop.wake.set()
         self.loop.join(10)
         self.loop.refresh = lambda: None
+        self.loop.engine.notes = {i: dict(name=i, date=5.0, worked=70, error=False, text='') for i in 'ab'}
+        self.assertTrue(json.loads(self.ask('action', {'do': 'seen', 'notes': {'a': 5.0, 'b': 4}})[1])['ok'])
+        self.assertEqual([], [i for i in self.loop.engine.notes if i != 'b'])
+        for wrong in ({}, {'notes': {}}, {'notes': 3}, {'notes': {'b': 'x'}}):
+            self.assertFalse(json.loads(self.ask('action', dict(wrong, do='seen'))[1])['ok'], wrong)
         self.assertTrue(json.loads(self.ask('action', {'do': 'settings', 'values': {'archive_days': 3, 'sound': {'on': True}}})[1])['ok'])
         s = json.loads(self.ask('state')[1])['settings']
         self.assertEqual((s['archive_days'], s['sound']['on'], 'home' in s, 'languages' in s), (3, True, False, True))

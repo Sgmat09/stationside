@@ -21,6 +21,13 @@ const OPTIONS = (() => {
       { key: 'title', kind: 'text', label: T('Name of the studio') },
       { key: 'badge', kind: 'text', label: T('Small word before the name') },
       { key: 'max_rooms', kind: 'range', label: T('Rooms at most'), min: 1, max: 12, step: 1, show: v => v }]],
+    [T('Engine room'), [
+      { key: 'engine_room.processor', kind: 'switch', label: T('Processor') },
+      { key: 'engine_room.graphics', kind: 'switch', label: T('Graphics card') },
+      { key: 'engine_room.memory', kind: 'switch', label: T('Memory') },
+      { key: 'engine_room.disks', kind: 'switch', label: T('Disks') },
+      { key: 'engine_room.space', kind: 'switch', label: T('Room left on the disks'), needs: 'engine_room.disks' },
+      { key: 'engine_room.network', kind: 'switch', label: T('Network'), help: T('The reactor always stays: it follows the load of the PC.') }]],
     [T('Delays'), [
       { key: 'sleep_after_hours', kind: 'number', label: T('A quiet session falls asleep after (hours)'), min: 1, max: 720 },
       { key: 'archive_days', kind: 'number', label: T('Finished tasks stay in the archives (days)'), min: 1, max: 90, help: T('Older ones are hidden, then erased after 90 days.') },

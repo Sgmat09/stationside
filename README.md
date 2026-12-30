@@ -1,7 +1,7 @@
 # Stationside
 
 **Watch your AI sessions work, as a small 3D space station.** Each session is a room. A dev sits in it with robots for its helpers; the progress of
-its long tasks is written above the door. When a session needs you, its dev walks to your desk.
+its long tasks is written above the door. When a session needs you, its dev walks to your desk; when it has finished, it leaves you a note there.
 
 ![The studio](docs/studio.jpg)
 
@@ -10,9 +10,10 @@ its long tasks is written above the door. When a session needs you, its dev walk
 - **Any AI can connect**: a small file, a command, a web request or an MCP server. Sessions of Claude Code are found on their own.
 - **The room shows the work**: a forge for builds, a firing range for tests, a star map for simulations, a photo set for images, a rocket for a push.
 - **It follows your computer**: quiet at rest, night when nothing has moved for a while, yellow alert when it is busy, red alert when it is flat out.
-  Processor, graphics card, memory, disks and network each have their machine in the engine room.
+  Processor, graphics card, memory, disks (and the room left on them) and network each have their machine in the engine room; the options choose which ones you see.
 - **Who uses the most?** A golden lightning bolt and a figure point at the session that uses the most of the computer.
 - **A guide of the animations**: button “Animations”, bottom right. Every scene is played, with what it stands for.
+- **Notes on your desk**: a session that has finished leaves one, with its last words. It stays until you look at it.
 - **Messages travel**: a dev carries one to another room; small drones carry one sent to several.
 - **Sound effects and options**: gear button, top right. Sound is off until you turn it on.
 - **Yours to change**: no dependency, no build step. Edit a file of `web/` and the open window shows it.

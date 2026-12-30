@@ -80,6 +80,12 @@ def cut(text, n):
     return LINKING.sub('', text).rstrip(' ,;:.—–-(«“') + '…'
 
 
+def whole(text, n=420):
+    """The beginning of a message on one line, without its Markdown, its code nor its tables."""
+    text = re.sub(r'```.*?(?:```|$)', '\n', text, flags=re.S)
+    return cut(' '.join(plain(re.sub(r'^\s*>\s?', '', l)) for l in text.split('\n') if not re.match(r'\s*\|.*\|\s*$', l)), n)
+
+
 def capital(text):
     return text[:1].upper() + text[1:]
 
@@ -308,6 +314,7 @@ ANSWERS = re.compile(rb'"tool_use_id":\s?"([^"]+)"')
 STAMP = re.compile(rb'"timestamp":\s?"([\d:.TZ+-]+)"')
 LEFT_BEHIND = re.compile(rb'"(?:content|text)":\s?"Command [^"]{0,200}?background(?:ed)?\b[^"]{0,20}ID: (\w+)')
 NOTIFIED = re.compile(rb'<(?:task-id|tool-use-id)>([\w-]+)</')
+QUEUED, BY_HUMAN = re.compile(rb'"type":\s?"queued_command"'), re.compile(rb'"origin":\s?\{"kind":\s?"human"\}')
 AUTOMATIC = re.compile(r'\s*<(?:task-notification|system-reminder|artifact-content|local-command|command-)|This session is being continued')
 TITLES = {'custom-title': 'customTitle', 'agent-name': 'agentName', 'ai-title': 'aiTitle', 'summary': 'summary'}  # best first
 TITLE = re.compile(rb'"type":\s?"(custom-title|agent-name|ai-title|summary)"')
@@ -328,6 +335,8 @@ class Conversation:
         self.finished = False    # the turn is over: the session has given the floor back
         self.final = ''          # its last message, if nothing followed it
         self.error = ''
+        self.said_at = 0         # date of that message or error
+        self.human = 0           # date of the last message of the human
         self.open = {}           # tools without an answer yet: id → (name, input)
         self.tool = None         # the last tool called
         self.plan, self.plan_turn = [], 0   # [id, text, status]
@@ -385,6 +394,9 @@ class Conversation:
                 self.finished = True
             elif len(l) < 2000 and TITLE.search(l):
                 self.titled(l)
+            elif QUEUED.search(l) and BY_HUMAN.search(l):  # written while the session works
+                stamp = STAMP.search(l)
+                self.human = max(self.human, date_of(stamp.group(1).decode()) if stamp else 0)
             return
         if not self.helper and b'"isSidechain":true' in l:
             return
@@ -459,22 +471,26 @@ class Conversation:
         origin = d['origin'].get('kind') if isinstance(d.get('origin'), dict) else ''
         if d.get('isMeta') and origin != 'peer':
             return
+        cut_short = self.finished or bool(self.error)  # nothing tells the end of a turn stopped by an error
         self.open, self.error, self.final = {}, '', ''
         if text.startswith('[Request interrupted by user'):
-            self.last, self.finished = max(self.last, date), True
+            self.last, self.human, self.finished = max(self.last, date), max(self.human, date), True
             return
-        if self.finished or not self.turn:
+        if cut_short or not self.turn:
             self.turn, self.finished = date, False
-        if origin != 'task-notification' and not d.get('isCompactSummary') and not AUTOMATIC.match(text):
+        if origin == 'human' or origin != 'task-notification' and not d.get('isCompactSummary') and not AUTOMATIC.match(text):
             self.last = max(self.last, date)
+            if origin != 'peer':
+                self.human = max(self.human, date)
 
     def said(self, d, blocks, date):
         self.error = ''
         for b in blocks:
             if b.get('type') == 'text' and str(b.get('text') or '').strip():
                 if d.get('isApiErrorMessage'):
-                    self.error, self.final = str(b['text']), ''
+                    self.error, self.final, self.said_at = str(b['text']), '', date
                 else:
+                    self.said_at = date
                     self.final, self.last = str(b['text']), max(self.last, date)
             elif b.get('type') == 'tool_use':
                 self.final, self.finished = '', False
@@ -883,6 +899,7 @@ class Source:
         name = card['name'] or c.title() or re.split(r'[\\/]', card['folder'].rstrip('\\/'))[-1] or 'Claude Code'
         return dict(id=i, name=cut(name, 80), state=state, activity=activity, question=question, kind=self.kind(i, c, state, now), agents=agents, tasks=tasks,
                     messages=self.messages(i, c, now), pid=card['pid'], since=since or now, updated=max(card['updated'], c.written, card['started']) or now,
+                    last=dict(text=whole(c.final), error=bool(c.error), date=c.said_at, turn=c.turn, over=c.finished, human=c.human) if c.path else None,
                     started=card['started'], aliases=[a for a in (card['host'], card['channel']) if a])
 
     def kind(self, i, c, state, now):

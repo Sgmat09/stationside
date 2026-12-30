@@ -26,6 +26,7 @@ const GUIDE = (() => {
     [T('What happens'), [
       [T('Confetti and dancing'), T('A task of the session is done, and everything went well.'), 'evenement=fini', 'analysis'],
       [T('The fireworks'), T('A long task, an hour or more, is done: the whole station applauds.'), 'evenement=fini-grand', '*'],
+      [T('The note on your lectern'), T('A session has finished: its dev leaves a note in its color in front of your desk. It stays there until you look at it.'), 'montre=note', '#bureau'],
       [T('A crate carried to the archives'), T('The result of a finished task is put away. Click the archives to read them again.'), 'montre=fini', '#archives'],
       [T('A smoking rack'), T('A task failed: a robot comes with the fire extinguisher.'), 'evenement=rate', 'analysis'],
       [T('The firefighters'), T('A long task failed: flashing lights, and a rescue team rushes in from the airlock.'), 'evenement=rate-grand', '*'],
@@ -33,7 +34,7 @@ const GUIDE = (() => {
       [T('The messenger drones'), T('A session writes to several others at once: a drone leaves for each of them.'), 'annonce=1&avance=10', '*']]],
     [T('The use of the PC'), [
       [T('The reactor and the dials'), T('Processor, graphics card and memory: the needles show the reading, the reactor and the fans follow the load.'), 'montre=rien', '#machines'],
-      [T('The spinning platters'), T('One platter per disk: the harder the disk works, the faster it spins.'), 'montre=rien&regime=charge', '#machines'],
+      [T('The spinning platters'), T('One platter per disk: the harder the disk works, the faster it spins. Below it, the room left.'), 'montre=rien&regime=charge', '#machines'],
       [T('The packets of light'), T('The network: blue ones are what the PC receives, orange ones what it sends. The more there are, the higher the traffic.'), 'montre=rien&regime=charge', '#machines'],
       [T('The crates up to the ceiling'), T('Memory is almost full: a mechanic holds up the stack. Fuller still, and the whole team joins in.'), 'evenement=memoire', '#machines'],
       [T('Time to relax'), T('The PC is quiet: table football, chess, naps, and the robots clean up or dance.'), 'regime=tranquille', '#cafe'],

@@ -89,7 +89,7 @@ class Fake:
 
     def __init__(self):
         self.load, self.card, self.idle, self.locked, self.full = 0, None, 0, False, None
-        self.drives, self.net, self.engines = None, None, None
+        self.drives, self.net, self.engines, self.left, self.asked = None, None, None, {}, []
 
     cpu = lambda self: self.load
     memory = lambda self: 40
@@ -98,6 +98,7 @@ class Fake:
     front = lambda self: self.full
     disks = lambda self: self.drives
     network = lambda self: self.net
+    space = lambda self, names: self.asked.append(names) or {n: v for n, v in self.left.items() if n in names}
     gpu_by_program = lambda self: self.engines
     total_memory = lambda self: 1000
 
@@ -206,7 +207,7 @@ class Pace(unittest.TestCase):
         with mock.patch.object(machine.time, "monotonic", side_effect=lambda: self.now):
             self.m = machine.Machine({}, {}, probe=self.fake)
             s = self.run_for(3)
-            self.assertEqual(([dict(name="C:", load=40)], dict(received=2_000_000, sent=1000)), (s["disks"], s["network"]))
+            self.assertEqual(([dict(name="C:", load=40, free=None, total=None)], dict(received=2_000_000, sent=1000)), (s["disks"], s["network"]))
             self.fake.drives, self.fake.net = [("C:", 100.0), ("D:", 10.0)], None  # a missed reading keeps the one before
             s = self.run_for(3)
             self.assertTrue(60 < s["disks"][0]["load"] < 68 and s["disks"][1]["load"] == 10, s["disks"])
@@ -214,6 +215,24 @@ class Pace(unittest.TestCase):
             self.fake.drives = None  # gone for good: nothing is shown any more
             s = self.run_for(30)
             self.assertEqual(([], None), (s["disks"], s["network"]))
+
+    def test_room_left_on_the_disks(self):
+        self.fake.drives, self.fake.left = [("C:", 1.0), ("D:", 1.0)], {"C:": (600, 1000)}
+        with mock.patch.object(machine.time, "monotonic", side_effect=lambda: self.now):
+            self.m = machine.Machine({}, {}, probe=self.fake)
+            s = self.run_for(12)
+            self.assertEqual([(600, 1000), (None, None)], [(d["free"], d["total"]) for d in s["disks"]])
+            self.assertEqual(1, len(self.fake.asked))  # not at every reading
+            self.fake.left = {"C:": (500, 1000)}
+            self.assertEqual(500, self.run_for(33)["disks"][0]["free"])
+        here = machine.room_left([os.path.dirname(os.path.abspath(__file__))])
+        self.assertTrue(0 <= here[0] <= here[1] and here[1] > 0, here)
+        self.assertIsNone(machine.room_left([os.path.join(os.path.dirname(os.path.abspath(__file__)), "nowhere", "at", "all")]))
+
+    @unittest.skipIf(machine.WINDOWS or machine.MAC, "Linux")
+    def test_folders_of_a_disk(self):
+        text = "/dev/fake1 / ext4 rw 0 0\n/dev/fake1 /snap ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/fake2 /my\\040disk btrfs rw 0 0\n/dev/other9 /x ext4 rw 0 0\n/dev/fake3 /s squashfs ro,nodev 0 0\n"
+        self.assertEqual({"fake": ["/", "/my disk"]}, machine._Probe.places(text, lambda n: "fake" if n.startswith("fake") else None))
 
     def test_rates(self):
         r = machine.Rates()

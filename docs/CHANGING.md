@@ -23,6 +23,7 @@ web/                 the page: plain scripts, loaded in the order of index.html
   ambiances.js       rest, night, rush, heat          moments.js    tasks done or failed, memory full, you leaving and coming back
   alerte.js          yellow and red alerts            drones.js     messages sent to several
   gourmande.js       the session that uses the most   guide.js, guide.css   the guide of the animations
+  notes.js           the notes left on your desk by the sessions that have finished
   dehors.js          space around the station         exemple.js    the made-up sessions of the demo
   sounds.js          sounds                           options.js, options.css   the options panel
   studio.css         the look of labels and panels
@@ -83,7 +84,8 @@ class Source:
                      agents=[], tasks=[], messages=[])]
 ```
 
-What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` (its program: what the room uses of the computer comes from it) and `aliases` (other names used in messages). In `tasks`, `progress` is a
+What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` (its program: what the room uses of the computer comes from it), `aliases` (other names used in messages)
+and `last` (what the session said last, for its note on the desk: see `last_word` in state.py). In `tasks`, `progress` is a
 number from 0 to 1 or None, and `end` seconds or None; the easiest is to build a report and pass it through `reports.clean`. An error only puts this source
 aside and is told in the window; `STATIONSIDE_DEBUG=1` shows it in full.
 

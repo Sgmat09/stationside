@@ -54,6 +54,7 @@
  "Nothing new for {0}": "Rien de neuf depuis {0}",
  "Cannot be read for now: {0}": "Illisible pour l’instant : {0}",
  "Unknown action": "Action inconnue",
+ "Unknown note": "Note inconnue",
  "That did not work: {0}": "Cela n’a pas marché : {0}",
  "Not possible in an ordinary browser": "Impossible dans un navigateur ordinaire",
  "Turn this on in the options first": "À allumer d’abord dans les options",

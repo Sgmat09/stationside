@@ -18,6 +18,7 @@ The gear button of the window changes most of them. By hand: create `settings.js
 | `night_after_minutes` | `20` | No session at work and a calm computer for that long: night falls |
 | `sources` | both `true` | `reports`: what any AI sends · `claude_code`: the sessions of Claude Code · yours: see CHANGING.md |
 | `sound` | off, `0.5` | `on`, `volume` (0 to 1), then what is heard: `alerts`, `waiting`, `finished`, `messages`, `arrivals`, `ambience` (a low hum, off) |
+| `engine_room` | all `true` | What the engine room shows: `processor`, `graphics`, `memory`, `disks`, `space` (what is left on the disks), `network` |
 | `reserve_computer` | `false` | Windows only: the button “I'm using the computer”. While you use it, the programs started by the sessions run slower, then get their speed back. Nothing is stopped. |
 
 Environment variables: `STATIONSIDE_HOME` (instead of `home`), `STATIONSIDE_SETTINGS` (another settings file), `STATIONSIDE_ID` (id used by `report.py` and
