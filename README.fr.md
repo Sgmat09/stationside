@@ -1,0 +1,69 @@
+# Stationside
+
+**Regardez vos sessions d'IA travailler, dans une petite station spatiale en 3D.** Chaque session est une salle. Un développeur y est assis, avec un
+robot par assistant ; l'avancement de ses longs travaux est écrit au-dessus de la porte. Quand une session a besoin de vous, son développeur vient à
+votre bureau.
+
+![Le studio](docs/studio.jpg)
+
+*[Read in English](README.md)*
+
+- **Toute IA peut s'y raccorder** : un petit fichier, une commande, une requête web ou un serveur MCP. Les sessions de Claude Code sont trouvées toutes seules.
+- **La salle montre le travail** : une forge pour les compilations, un stand de tir pour les essais, une carte des étoiles pour les simulations, un
+  plateau photo pour les images, une fusée pour un envoi.
+- **La station suit votre ordinateur** : calme au repos, nuit quand vous êtes parti, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
+- **Les messages voyagent** : un développeur en porte un dans une autre salle ; de petits drones portent celui envoyé à plusieurs.
+- **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
+- **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.
+
+Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie jamais rien nulle part. Sa fenêtre
+s'ouvre dans un profil de navigateur à part, coupé du réseau et sans vos comptes ; seul Edge contacte encore Microsoft à son démarrage, comme pour toute
+fenêtre. (Avec `"window": "browser"`, c'est un onglet de votre navigateur habituel, qui se comporte comme d'habitude.)
+
+## Démarrer
+
+Il faut [Python](https://www.python.org/downloads/) 3.9 ou plus récent et un navigateur ; de préférence Edge, Chrome, Chromium ou Brave (fenêtre à part).
+
+```
+python studio.py --demo      des sessions inventées, pour voir
+python studio.py             vos sessions
+```
+
+Ou double-cliquez sur `Start (Windows).cmd`, `Start (Mac).command` ou `start-linux.sh`. Sous Linux et Mac, la commande est souvent `python3`.
+La fenêtre prend la langue de l'ordinateur ; elle se change dans les options.
+
+| Système | État |
+|---|---|
+| Windows 11 | essayé en entier ; sa première version y servait tous les jours |
+| Linux | moteur et essais passés sous Ubuntu 24.04 ; la fenêtre elle-même pas essayée sur un bureau Linux |
+| macOS | **écrit d'après la documentation, jamais essayé sur un Mac** : vos retours sont bienvenus |
+
+## Raccorder votre IA
+
+Dites-lui :
+
+> Lis `AGENTS.md` dans le dossier *(là où vous avez mis Stationside)* et signale ton travail au studio.
+
+Ou collez vous-même, dans les consignes de votre IA, les quelques lignes données dans [AGENTS.md](AGENTS.md) sous « Lines to put in your permanent instructions ».
+Claude Code n'a besoin de rien : ouvrez le studio, ses sessions sont là. Pour voir sans IA :
+
+```
+python report.py --id bonjour --name "Ma première salle" --activity "Dit bonjour" --task t1 --title "Compter jusqu'à huit" --progress 3/8
+```
+
+## Le modifier
+
+Demandez à votre IA : *« Lis AGENTS.md, puis ajoute… »*. À la main : [docs/CHANGING.md](docs/CHANGING.md) (en anglais) donne le plan des fichiers et des
+recettes. Réglages : la roue dentée, ou [docs/SETTINGS.md](docs/SETTINGS.md).
+
+## Ce qu'il lit
+
+- les comptes rendus que vos sessions envoient, dans `~/.stationside` ;
+- si `claude_code` est allumé, les fichiers de session que Claude Code garde sur votre disque, en lecture seule, pour savoir ce que fait chacune ;
+- la charge du processeur, de la carte graphique et de la mémoire ; la liste des programmes en marche ;
+- depuis quand la souris et le clavier n'ont pas bougé, si l'écran est verrouillé et si un programme le remplit. Jamais ce qui est tapé ni affiché.
+
+## Licence et origine
+
+[MIT](LICENSE) : utilisez-le, changez-le, vendez-le, partagez-le. Il est né pendant la création de *SOVO — Sovereigns of the Void Online*, un jeu spatial de
+[Pinus Corp](https://pinus-corp.fr) : c'était la fenêtre où suivre ses sessions d'IA. La station a gardé un peu de son allure.

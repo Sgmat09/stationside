@@ -1,0 +1,30 @@
+{
+  "language": "auto",
+  "title": "The studio",
+  "badge": "",
+  "home": "",
+  "port": 0,
+  "window": "app",
+  "yellow_alert": 55,
+  "red_alert": 85,
+  "max_rooms": 12,
+  "sleep_after_hours": 24,
+  "archive_days": 14,
+  "night_after_minutes": 20,
+  "away_after_minutes": 10,
+  "sources": {
+    "reports": true,
+    "claude_code": true
+  },
+  "sound": {
+    "on": false,
+    "volume": 0.5,
+    "alerts": true,
+    "waiting": true,
+    "finished": true,
+    "messages": true,
+    "arrivals": true,
+    "ambience": false
+  },
+  "reserve_computer": false
+}

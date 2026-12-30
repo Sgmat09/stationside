@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stationside</title><link rel="icon" href="icone.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="options.css"></head><body>
+<div id="cadre"><canvas id="toile"></canvas><div id="mini"></div><div id="alertemini" hidden></div></div><div id="plan"></div>
+<div id="gauche"><div id="liste"><button id="btliste" aria-controls="listein"></button><div id="listein"></div></div><div id="fil"><div class="in" id="filin"></div></div></div>
+<header><h1><small id="insigne"></small><span id="titre">Stationside</span></h1><div class="compte" id="compte"></div><div id="alerte" role="status" hidden><span><i></i><i></i><i></i></span><b></b><span><i></i><i></i><i></i></span></div><div class="trou"></div><div class="machine" id="machine"></div><div class="heure" id="heure"></div><span id="etatpc"></span>
+<div class="boitepc"><button id="bpc" data-t>I'm using the computer</button><button id="bplus" data-t title="Duration and scheduled times" aria-label="Duration and scheduled times"></button>
+<div id="volet" hidden><h3 id="pour" data-t>I'm taking the computer for</h3><div class="durees"><button data-duree="3600" data-t>1 hour</button><button data-duree="7200" data-t>2 hours</button><button data-duree="14400" data-t>4 hours</button><button data-duree="" data-t>Until I give it back</button></div>
+<h3 data-t>Scheduled times</h3><div id="moments"></div><button id="bprev" data-t>Schedule…</button>
+<div id="prevoir" hidden><div id="jours"></div><small data-t>No day chosen: next time only.</small><div class="heures"><label for="de" data-t>from</label><input type="time" id="de" value="20:00"><label for="a" data-t>to</label><input type="time" id="a" value="23:00"><button id="bajout" data-t>Add</button></div></div><div id="errpc" role="alert"></div></div></div>
+<button id="bred" data-t>Shrink</button><button id="bopt" data-t title="Options" aria-label="Options" aria-expanded="false">⚙︎</button></header>
+<aside id="fiche"><button id="fermer" data-t title="Close" aria-label="Close">✕</button><div id="fichein"></div></aside>
+<div id="coin"><span id="wip" data-t hidden>Work in progress</span><button id="bg" data-t title="Turn the view to the left">↺</button><button id="bd" data-t title="Turn the view to the right">↻</button><button id="bt" data-t title="See the whole studio again">See all</button></div>
+<div id="ligne" role="status" hidden></div><div id="pause" data-t hidden>Paused while you are playing</div>
+<script src="lang.js"></script>
+<script src="words.js"></script>
+<script src="contract.js"></script>
+<script src="salles.js"></script>
+<script src="dehors.js"></script>
+<script src="machines.js"></script>
+<script src="genres.js"></script>
+<script src="ambiances.js"></script>
+<script src="moments.js"></script>
+<script src="drones.js"></script>
+<script src="alerte.js"></script>
+<script src="sounds.js"></script>
+<script src="studio.js"></script>
+<script src="options.js"></script>
+</body></html>
