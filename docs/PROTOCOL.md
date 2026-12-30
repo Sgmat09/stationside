@@ -40,7 +40,7 @@ Only `name` is worth always giving; everything else is optional, and an unknown 
 | `agents` | Its helpers, one small robot each: `id`, `name`, `activity`. |
 | `tasks` | Its long tasks, see below. |
 | `messages` | What it said to other sessions: `id` (unique), `to` (an id or a name; `"*"`: everybody), `text`, `date` (seconds since 1970, optional). Carried from room to room, by drones when sent to several. |
-| `pid` | Its program. Gone = the session is closed. Optional. |
+| `pid` | Its program. Gone = the session is closed. Also tells what the session uses of the computer. Optional. |
 | `within` | Name of another source that already shows this session under the same id (`claude_code`): only the tasks and messages are taken from here. |
 
 A task: `id`, `title`, `progress` (0 to 1, or `"3/8"`, or `"40%"`), `detail`, `end` (`"16:30"`, or seconds since 1970; without it the
@@ -76,12 +76,17 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   playing,                 // a full-screen program is in front: the page freezes to leave it the graphics card
   settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here
   pc: { cpu, gpu, memory,  // 0 to 100; gpu may be null
+        disks: [{ name, load }],      // "C:" or "sda"; 0 to 100: the share of the time it works. Empty when unknown (always, on macOS)
+        network: { received, sent },  // bytes per second through the real network cards; null when unknown
+        heaviest,          // id of the room that uses the most of the processor, graphics card or memory; null below 5%
         level,             // "calm", "normal", "busy" (yellow alert), "full" (red alert)
         night, present,    // no session at work and a calm computer for a while; the human is there
         back,              // null, or { id, absence: "2 h 10", done, failed, waiting } when the human returns
         reserved, until, slowed, next, schedule: [{ id, text }] },   // "I'm using the computer"; until, next: text or null
   rooms: [{ id, name, state, kind, since, activity, question, no_dev,
             agents: [{ id, name, activity }],
+            uses: { cpu, gpu, memory },   // 0 to 100: its program (`pid`) and all it started; gpu and memory may be null; uses is null when unknown.
+                                          // On macOS, memory shared by several programs counts once each: a high estimate
             tasks: [{ name, title, detail, progress, end, estimated, announced, late, cores, measure, why, color,
                       steps: [[time, text]], log: [text] }] }],
   sleeping: [{ id, name, since }],

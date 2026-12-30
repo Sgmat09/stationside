@@ -8,6 +8,7 @@ const CONTRACT = (() => {
   const task = t => ({ nom: t.name, titre: t.title, detail: t.detail, fraction: t.progress, fin: t.end, calculee: t.estimated, annoncee: t.announced, depasse: t.late, coeurs: t.cores,
     mesure: t.measure, pourquoi: t.why, couleur: COLORS[t.color] || 'bon', etapes: list(t.steps), journal: list(t.log) });
   const room = r => ({ id: r.id, nom: r.name, etat: STATES[r.state] || 'repos', genre: KINDS[r.kind] || '', depuis: r.since, geste: r.activity, question: r.question, sansDev: !!r.no_dev,
+    prend: r.uses ? { processeur: r.uses.cpu, carte: r.uses.gpu, memoire: r.uses.memory } : null,
     agents: list(r.agents).map(a => ({ id: a.id, nom: a.name, geste: a.activity })), travaux: list(r.tasks).map(task) });
   return {
     put, pending,
@@ -16,7 +17,8 @@ const CONTRACT = (() => {
     read(s) {
       const p = obj(s.pc), b = p.back; CONTRACT.settings = obj(s.settings); for (const [k, v] of pending) CONTRACT.settings = put(CONTRACT.settings, k, v);
       return { version: s.version, mode: s.mode === 'compact' ? 'reduit' : 'grand', reductible: s.can_compact !== false, maintenant: s.now, heure: s.clock, enJeu: !!s.playing, caches: s.hidden, avis: s.notice,
-        pc: { reserve: !!p.reserved, jusqua: p.until, ralentis: p.slowed, prochain: p.next, processeur: p.cpu, carte: p.gpu, memoire: p.memory, regime: LEVELS[p.level] || 'normal', nuit: !!p.night, present: p.present !== false,
+        pc: { reserve: !!p.reserved, jusqua: p.until, ralentis: p.slowed, prochain: p.next, processeur: p.cpu, carte: p.gpu, memoire: p.memory, disques: list(p.disks).map(d => ({ nom: d.name, part: d.load })),
+          reseau: p.network ? { recu: p.network.received, envoye: p.network.sent } : null, gourmande: p.heaviest || null, regime: LEVELS[p.level] || 'normal', nuit: !!p.night, present: p.present !== false,
           retour: b ? { id: b.id, absence: b.absence, finis: b.done, rates: b.failed, attendent: b.waiting } : null, moments: list(p.schedule).map(m => ({ id: m.id, texte: m.text })) },
         sessions: list(s.rooms).map(room), eteintes: list(s.sleeping).map(r => ({ id: r.id, nom: r.name, depuis: r.since })),
         finis: list(s.done).map(f => ({ id: f.id, quand: f.when, date: f.date, duree: f.duration, session: f.room, sessionNom: f.room_name, titre: f.title, resultat: f.result, bon: f.ok })),

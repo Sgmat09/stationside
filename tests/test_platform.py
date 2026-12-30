@@ -76,10 +76,10 @@ class Programs(unittest.TestCase):
 
     def test_macos_list(self):
         found = processes._ps_list(
-            "    1     0   1:02:03.50 Mon Dec  7 09:08:07 2026     /sbin/launchd\n"
-            "  812     1 2-00:00:01 Tue Dec 08 10:00:00 2026     /Applications/Some Browser.app/Contents/MacOS/Some Browser --flag\nnonsense\n")
+            "    1     0  2048   1:02:03.50 Mon Dec  7 09:08:07 2026     /sbin/launchd\n"
+            "  812     1 90000 2-00:00:01 Tue Dec 08 10:00:00 2026     /Applications/Some Browser.app/Contents/MacOS/Some Browser --flag\nnonsense\n")
         self.assertEqual({1, 812}, set(found))
-        self.assertEqual(("launchd", 3723.5), (found[1].name, found[1].cpu))
+        self.assertEqual(("launchd", 3723.5, 2048 * 1024), (found[1].name, found[1].cpu, found[1].memory))
         self.assertEqual(("Some Browser", 172801.0, 1), (found[812].name, found[812].cpu, found[812].parent))
         self.assertEqual(datetime(2026, 12, 7, 9, 8, 7).timestamp(), found[1].started)
 
@@ -89,12 +89,17 @@ class Fake:
 
     def __init__(self):
         self.load, self.card, self.idle, self.locked, self.full = 0, None, 0, False, None
+        self.drives, self.net, self.engines = None, None, None
 
     cpu = lambda self: self.load
     memory = lambda self: 40
     gpu = lambda self, ignored: self.card
     gesture = lambda self: (self.idle, self.locked)
     front = lambda self: self.full
+    disks = lambda self: self.drives
+    network = lambda self: self.net
+    gpu_by_program = lambda self: self.engines
+    total_memory = lambda self: 1000
 
 
 class Pace(unittest.TestCase):
@@ -113,7 +118,7 @@ class Pace(unittest.TestCase):
     def test_levels(self):
         self.assertEqual("normal", self.m.state(self.now, False)["level"])  # nothing seen yet
         self.fake.load, self.fake.card = 60, 10
-        self.assertEqual(dict(cpu=60, gpu=10, memory=40, level="busy", night=False, present=True, playing=False), self.run_for(30))
+        self.assertEqual(dict(cpu=60, gpu=10, memory=40, disks=[], network=None, level="busy", night=False, present=True, playing=False), self.run_for(30))
         self.fake.load = 50  # not ten points below
         self.assertEqual("busy", self.run_for(60)["level"])
         self.fake.load = 40
@@ -192,6 +197,46 @@ class Pace(unittest.TestCase):
         s = m.state(time.time(), False)
         self.assertTrue(0 <= s["cpu"] <= 100 and 0 < s["memory"] <= 100 and (s["gpu"] is None or 0 <= s["gpu"] <= 100), s)
         self.assertIs(type(s["present"]), bool)
+        self.assertTrue(all(d["name"] and 0 <= d["load"] <= 100 for d in s["disks"]), s["disks"])
+        self.assertTrue(s["network"] is None or min(s["network"].values()) >= 0, s["network"])
+        self.assertGreaterEqual(m.total_memory(), 0)
+
+    def test_disks_and_network(self):
+        self.fake.drives, self.fake.net = [("C:", 40.0)], (2e6, 1000.0)
+        with mock.patch.object(machine.time, "monotonic", side_effect=lambda: self.now):
+            self.m = machine.Machine({}, {}, probe=self.fake)
+            s = self.run_for(3)
+            self.assertEqual(([dict(name="C:", load=40)], dict(received=2_000_000, sent=1000)), (s["disks"], s["network"]))
+            self.fake.drives, self.fake.net = [("C:", 100.0), ("D:", 10.0)], None  # a missed reading keeps the one before
+            s = self.run_for(3)
+            self.assertTrue(60 < s["disks"][0]["load"] < 68 and s["disks"][1]["load"] == 10, s["disks"])
+            self.assertEqual(2_000_000, s["network"]["received"])
+            self.fake.drives = None  # gone for good: nothing is shown any more
+            s = self.run_for(30)
+            self.assertEqual(([], None), (s["disks"], s["network"]))
+
+    def test_rates(self):
+        r = machine.Rates()
+        self.assertIsNone(r.per_second({"a": (1000, 500), "b": (9000, 0), "c": (5, 5)}, 10.0))
+        rates = r.per_second({"a": (3000, 900), "b": (10, 0), "d": (7_000_000, 7)}, 12.0)  # b started again from zero, d is new
+        self.assertEqual((1000, 200), machine._total(rates))
+        self.assertIsNone(r.per_second(None, 14.0))
+        self.assertIsNone(r.per_second({"a": (1, 1)}, 16.0))
+
+    def test_macos_network(self):
+        text = ("Name  Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll\n"
+                "lo0   16384 <Link#1>                          10     0       1000       10     0       1000     0\n"
+                "en0   1500  <Link#4>    a4:83:e7:00:00:00     50     0      70000       20     0       3000     0\n"
+                "en0   1500  192.168.1     192.168.1.20        50     -      70000       20     -       3000     -\n"
+                "utun0 1380  <Link#9>                           5     0        500        5     0        500     0\n")
+        self.assertEqual({"en0": (70000, 3000)}, machine._Mac.cards(text))
+
+    def test_linux_files(self):
+        cards = machine._Linux.cards("Inter-|   Receive  |  Transmit\n face |bytes packets\n    lo: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\n"
+                                     "  eth0: 7000 9 0 0 0 0 0 0 300 4 0 0 0 0 0 0\n", lambda n: n != "lo")
+        self.assertEqual({"eth0": (7000, 300)}, cards)
+        text = "   8       0 sda 10 0 80 5 6 0 48 2 0 1234 7\n   8       1 sda1 10 0 80 5 6 0 48 2 0 1200 7\n   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0\n"
+        self.assertEqual({"sda": (1234,)}, machine._Linux.busy_time(text, lambda n: n != "sda1"))
 
     def test_macos_memory(self):
         text = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:     1000.\nAnonymous pages:     30000.\n"
@@ -206,6 +251,69 @@ class Pace(unittest.TestCase):
         self.assertEqual(50, machine._Counter.busiest(values))
         self.assertEqual(40, machine._Counter.busiest(values, {1}))
         self.assertIsNone(machine._Counter.busiest(None))
+        self.assertEqual({"luid_0x0_0xA_phys_0_eng_5": 40}, machine._Counter.by_program(values)[3])
+        self.assertIsNone(machine._Counter.by_program(None))
+
+    @unittest.skipUnless(WINDOWS, "Windows")
+    def test_disks_with_a_letter(self):
+        values = [("2 C:", 70.0), ("0 B: E:", 100.4), ("1", 5.0), ("_Total", 60.0), ("3 D:", 0.0)]
+        self.assertEqual([("B: E:", 0), ("C:", 30), ("D:", 100)], machine._Disks.busiest(values))
+        self.assertIsNone(machine._Disks.busiest(None))
+
+
+class Uses(unittest.TestCase):
+    """What each session uses of the computer."""
+
+    def setUp(self):
+        self.all = {p.pid: p for p in (Process(1, 0, started=1), Process(10, 1, started=5, memory=100), Process(11, 10, started=6, memory=300),
+                                       Process(20, 10, started=8, memory=50), Process(21, 20, started=9), Process(30, 10, started=2), Process(40, 1, started=5))}
+
+    def test_families(self):
+        f = processes.families({"a": 10, "b": 20, "gone": 77}, self.all)  # 30 is older than its "parent": not its child
+        self.assertEqual({"a": {10, 11}, "b": {20, 21}, "gone": None}, f)
+        self.assertEqual({"a": None, "b": None, "c": {40}}, processes.families({"a": 10, "b": 10, "c": 40}, self.all))
+
+    def test_shares(self):
+        s = machine.Shares()
+        self.assertIsNone(s.uses("a"))
+        families = processes.families({"a": 10, "b": 20}, self.all)
+        s.programs(families, self.all, {}.get, 4, 1000)  # not seen twice yet: no figure
+        self.assertIsNone(s.uses("a"))
+        s.programs(families, self.all, {10: 0.5, 11: 1.5, 20: 0, 21: 0}.get, 4, 1000)
+        self.assertEqual(dict(cpu=50, gpu=None, memory=40), s.uses("a"))
+        s.card({11: {"e0": 12.0}, 10: {"e0": 8.0, "e3": 9.0}, 21: {"e0": 90.0}}, 3, {21})  # 21: the window itself
+        self.assertEqual((dict(cpu=50, gpu=20, memory=40), 0), (s.uses("a"), s.uses("b")["gpu"]))
+        s.programs({"a": None, "b": {20}}, self.all, {20: 0}.get, 4, 0)
+        self.assertEqual((None, dict(cpu=0, gpu=0, memory=None)), (s.uses("a"), s.uses("b")))
+        s.card(None, 3)
+        self.assertIsNone(s.uses("b")["gpu"])
+
+    def test_heaviest(self):
+        s = machine.Shares()
+
+        def top(**uses):
+            s._base = {room: (v, 0) for room, v in uses.items()}
+            return s.heaviest(["a", "b", "c"])
+        seen = [top(a=4, b=1), top(a=6, b=1), top(a=6, b=8), top(a=6, b=9), top(a=7, b=5), top(a=1, b=3), top(a=1, b=1), top(z=90, c=10), top(), top(a=6), top(a=4, b=4.5)]
+        self.assertEqual([None, "a", "a", "b", "b", "b", None, "c", None, "a", "a"], seen)
+
+    def test_memory_of_this_program(self):
+        self.assertGreater(processes.snapshot()[os.getpid()].memory, 1_000_000)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux")
+    def test_shared_memory_counts_once(self):
+        code = "import os,time\nx=b'1'*60_000_000\nfor _ in range(4):\n    if not os.fork(): break\nprint(flush=True); time.sleep(20)"
+        p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, start_new_session=True)
+        try:
+            for _ in range(5):
+                p.stdout.readline()
+            all = processes.snapshot()
+            used = sum(all[i].memory for i in {p.pid} | processes.descendants(p.pid, all))
+            self.assertTrue(55e6 < used < 130e6, used)
+        finally:
+            os.killpg(p.pid, 9)
+            p.wait()
+            p.stdout.close()
 
 
 class Windows(unittest.TestCase):

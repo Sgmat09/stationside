@@ -10,6 +10,9 @@ its long tasks is written above the door. When a session needs you, its dev walk
 - **Any AI can connect**: a small file, a command, a web request or an MCP server. Sessions of Claude Code are found on their own.
 - **The room shows the work**: a forge for builds, a firing range for tests, a star map for simulations, a photo set for images, a rocket for a push.
 - **It follows your computer**: quiet at rest, night when nothing has moved for a while, yellow alert when it is busy, red alert when it is flat out.
+  Processor, graphics card, memory, disks and network each have their machine in the engine room.
+- **Who uses the most?** A golden lightning bolt and a figure point at the session that uses the most of the computer.
+- **A guide of the animations**: button “Animations”, bottom right. Every scene is played, with what it stands for.
 - **Messages travel**: a dev carries one to another room; small drones carry one sent to several.
 - **Sound effects and options**: gear button, top right. Sound is off until you turn it on.
 - **Yours to change**: no dependency, no build step. Edit a file of `web/` and the open window shows it.
@@ -32,8 +35,8 @@ Or double-click `Start (Windows).cmd`, `Start (Mac).command` or `start-linux.sh`
 | System | State |
 |---|---|
 | Windows 11 | tried in full; its first version was used there every day |
-| Linux | engine and tests run on Ubuntu 24.04; the window itself not tried on a Linux desktop |
-| macOS | **written from the documentation, never tried on a Mac**: reports are welcome |
+| Linux | engine and tests run on Ubuntu 24.04; the graphics card used by each session is not known; the window itself not tried on a Linux desktop |
+| macOS | **written from the documentation, never tried on a Mac**: reports are welcome. The disks are not read there, nor the graphics card used by each session |
 
 ## Connect your AI
 
@@ -57,7 +60,7 @@ option, a room layout, a scene, a language, another source of sessions). Setting
 
 - the reports your sessions send, in `~/.stationside`;
 - if `claude_code` is on, the session files that Claude Code keeps on your disk, read only, to know what each one is doing;
-- the load of the processor, graphics card and memory; the list of running programs;
+- the load of the processor, graphics card, memory, disks and network (how much, never what); the list of running programs and what each one uses;
 - since when mouse and keyboard have not moved, whether the screen is locked and whether a program fills it. Never what is typed or shown.
 
 ## Licence and origin

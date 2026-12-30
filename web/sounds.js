@@ -16,7 +16,7 @@ const SOUND = (() => {
     arrives:  { group: 'arrivals', every: 3, notes: [n(0, 82, .50, .42, { to: 147, wave: 'triangle', soft: 700, rise: .10 }), n(.42, 494, .16, .20), n(.54, 740, .30, .20)] },
     leaves:   { group: 'arrivals', every: 3, notes: [n(0, 740, .16, .18), n(.12, 494, .22, .18), n(.26, 147, .55, .40, { to: 73, wave: 'triangle', soft: 700, rise: .08 })] } };
   const EVEN_HIDDEN = ['alerts', 'waiting', 'finished'];   // heard even when the window is behind another one
-  const options = () => CONTRACT.settings.sound || {}, last = {}; let ctx = null, out = null, hum = null, rest = 0, ran = false;
+  const options = () => VITRINE ? {} : CONTRACT.settings.sound || {}   /* the guide of the animations is silent */, last = {}; let ctx = null, out = null, hum = null, rest = 0, ran = false;
 
   function schedule(c, to, sound, at) { // also used with an OfflineAudioContext by the tests
     for (const s of sound.notes) {

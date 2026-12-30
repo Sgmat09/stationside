@@ -418,10 +418,11 @@ const part = v => nombre(v) === null ? null : borne(v, 0, 100);
 function auPropre(b) {
   b = b && typeof b === 'object' ? b : {}; const pc = b.pc || {}, vus = new Set();
   const n = { version: mot(b.version), reductible: b.reductible !== false, maintenant: dateSure(b.maintenant) ?? Date.now()/1000, heure: mot(b.heure, 20), enJeu: !!b.enJeu, caches: nombre(b.caches) || 0, avis: mot(b.avis, 300),
-    pc: { reserve: !!pc.reserve, jusqua: mot(pc.jusqua, 60), ralentis: nombre(pc.ralentis) || 0, prochain: mot(pc.prochain, 80), processeur: part(pc.processeur), carte: part(pc.carte), memoire: part(pc.memoire), regime: REGIMES.includes(pc.regime) ? pc.regime : 'normal', nuit: pc.nuit === true, present: pc.present !== false,
+    pc: { reserve: !!pc.reserve, jusqua: mot(pc.jusqua, 60), ralentis: nombre(pc.ralentis) || 0, prochain: mot(pc.prochain, 80), processeur: part(pc.processeur), carte: part(pc.carte), memoire: part(pc.memoire), disques: objets(pc.disques).map(d => ({ nom: mot(d.nom, 20), part: part(d.part) || 0 })).filter(d => d.nom).slice(0, 26),
+      reseau: pc.reseau && typeof pc.reseau === 'object' ? { recu: Math.max(0, nombre(pc.reseau.recu) || 0), envoye: Math.max(0, nombre(pc.reseau.envoye) || 0) } : null, regime: REGIMES.includes(pc.regime) ? pc.regime : 'normal', gourmande: mot(pc.gourmande) || null, nuit: pc.nuit === true, present: pc.present !== false,
       retour: pc.retour && typeof pc.retour === 'object' && mot(pc.retour.id) ? { id: mot(pc.retour.id), absence: mot(pc.retour.absence, 40), finis: nombre(pc.retour.finis) || 0, rates: nombre(pc.retour.rates) || 0, attendent: nombre(pc.retour.attendent) || 0 } : null, moments: objets(pc.moments).map(m => ({ id: m.id, texte: mot(m.texte, 200) })) },
     sessions: objets(b.sessions).filter(s => { const id = mot(s.id); if (!id || vus.has(id)) return false; vus.add(id); return true; }).slice(0, MAX_SALLES).map(s => ({
-      id: mot(s.id), nom: mot(s.nom, 200) || T('Unnamed session'), etat: ETATS.includes(s.etat) ? s.etat : 'repos', depuis: mot(s.depuis, 40), geste: mot(s.geste, 300), question: mot(s.question), sansDev: !!s.sansDev, genre: TRAVAUX.includes(s.genre) ? s.genre : '',
+      id: mot(s.id), nom: mot(s.nom, 200) || T('Unnamed session'), etat: ETATS.includes(s.etat) ? s.etat : 'repos', depuis: mot(s.depuis, 40), geste: mot(s.geste, 300), question: mot(s.question), sansDev: !!s.sansDev, genre: TRAVAUX.includes(s.genre) ? s.genre : '', prend: s.prend && typeof s.prend === 'object' ? { processeur: part(s.prend.processeur) || 0, carte: part(s.prend.carte) || 0, memoire: part(s.prend.memoire) || 0 } : null,
       agents: objets(s.agents).map((a, i) => ({ id: mot(a.id) || String(i), nom: mot(a.nom, 120), geste: mot(a.geste, 200) })).filter((a, i, t) => t.findIndex(b => b.id === a.id) === i),
       travaux: objets(s.travaux).map(t => ({ nom: mot(t.nom), titre: mot(t.titre, 300) || T('Task in progress'), detail: mot(t.detail), fraction: nombre(t.fraction) === null ? null : borne(t.fraction, 0, 1), fin: mot(t.fin, 40), calculee: !!t.calculee, annoncee: mot(t.annoncee, 40), depasse: !!t.depasse,
         coeurs: nombre(t.coeurs) || 0, mesure: mot(t.mesure, 600), pourquoi: mot(t.pourquoi, 600), couleur: COULEURS.includes(t.couleur) ? t.couleur : 'bon', etapes: (Array.isArray(t.etapes) ? t.etapes : []).filter(Array.isArray).map(e => [mot(e[0], 20), mot(e[1], 400)]), journal: (Array.isArray(t.journal) ? t.journal : []).map(l => mot(l, 600)) })) })),
@@ -493,7 +494,7 @@ const grains = (() => {
 const PROF = 5.4, COULOIR = 2.7, MUR = .16;
 // The lower deck, in front of the bottom row: the user's quarters, a landing, the engine room. A footbridge links it to the
 // passage cut through the bottom row; above it, the rooms with small labels (archives, cafeteria, sleeping sessions).
-const PONT = { ecart: 1.7, p: 5.2, quartiers: 4.7, coursive: 1.7, machines: 12, mur: 1.45, porte: 2.1, dl: .62 };
+const PONT = { ecart: 1.7, p: 5.2, quartiers: 4.7, coursive: 1.7, machines: 15.4, mur: 1.45, porte: 2.1, dl: .62 };
 const SAS = -3.0;                                    // the airlock extends the corridor to the left
 let PLAN = null;
 // Compute cabinets of a room: they arrive as soon as a calculation shows up, and leave only long after, to avoid redrawing everything all the time.
@@ -503,7 +504,8 @@ function armoiresDe(e) {
   if (!a || veut >= a.n) { ARMOIRES.set(e.id, { n: veut, vu: t }); return veut; }
   if (t-a.vu > (veut ? 600000 : 90000)) { a.n = veut; a.vu = t; } return a.n;
 }
-const signeDe = n => JSON.stringify([n.sessions.map(s => [s.id, s.sansDev, armoiresDe(s)]), Math.min(15, n.eteintes.length)]);
+const signeDe = n => JSON.stringify([n.sessions.map(s => [s.id, s.sansDev, armoiresDe(s)]), Math.min(15, n.eteintes.length), baieDe(n)]);
+function baieDe(n) { return n.pc.disques.slice(0, 4).map(d => d.nom); }   // the disks of the rack (machines.js): one plugged in or taken out rebuilds the room
 function fabriquePlan(etat) {
   const S = etat.sessions.map(s => ({ genre: 'session', id: s.id, l: 6.0, nArm: armoiresDe(s), sansDev: s.sansDev, amen: amenDe(s.id), amb: ambDe(s.id, amenDe(s.id)) }));
   const bureau = { genre: 'bureau', id: '#bureau', l: 7.6 }, cafe = { genre: 'cafe', id: '#cafe', l: 7.4 }, arch = { genre: 'archives', id: '#archives', l: 4.7 }, noir = { genre: 'eteint', id: '#eteintes', l: 5 }, cour = { genre: 'coursive', id: '#coursive', l: PONT.coursive };
@@ -517,7 +519,7 @@ function fabriquePlan(etat) {
   const par = new Map(salles.map(s => [s.id, s]));
   for (const s of salles) s.cz = s.z + s.p / 2;
   const couloir = (x, z) => x > SAS && x < L && z > PROF && z < PROF + COULOIR, coursive = (x, z) => x > xp && x < pont.xq && z >= PROF + COULOIR && z < z1;
-  return { L, D, F: z1, X: Math.max(L, x1), pont, coursive, dedans: (x, z) => couloir(x, z) || coursive(x, z) || salles.some(s => x > s.x && x < s.x + s.l && z > s.z && z < s.z + s.p), zc: PROF + COULOIR / 2, salles, nEteintes: Math.min(15, etat.eteintes.length), signe: signeDe(etat), de: id => par.get(id) };
+  return { L, D, F: z1, X: Math.max(L, x1), pont, coursive, dedans: (x, z) => couloir(x, z) || coursive(x, z) || salles.some(s => x > s.x && x < s.x + s.l && z > s.z && z < s.z + s.p), zc: PROF + COULOIR / 2, salles, nEteintes: Math.min(15, etat.eteintes.length), baie: baieDe(etat), signe: signeDe(etat), de: id => par.get(id) };
 }
 
 // ───────────────────────── Walking grid ─────────────────────────
@@ -634,7 +636,7 @@ function mursPont() {
     s.passage = { x: x+k*.62, z: zd, r: k*Math.PI/2 }; s.entree = { x: x-k*.62, z: zd, r: k*Math.PI/2 }; }
 }
 // Furnished here as simply as possible: machines.js and moments.js do the rest
-function salleMachines(s) { const M = repere(s); sol(s, 0x5f6b7a, 7); D.cyl(M, s.l/2, 0, s.p/2+.1, 1.55, .012, .004, 0xe5b53a, { mat: 12 }); D.cyl(M, s.l/2, .012, s.p/2+.1, 1.32, .006, .002, 0x4a5563); }
+function salleMachines(s) { const M = repere(s); sol(s, 0x5f6b7a, 7); D.cyl(M, 6, 0, s.p/2+.1, 1.55, .012, .004, 0xe5b53a, { mat: 12 }); D.cyl(M, 6, .012, s.p/2+.1, 1.32, .006, .002, 0x4a5563); }
 function salleQuartiers(s) { const M = repere(s); sol(s, 0x8a5f3f, 1); D.boite(M, s.l*.5, 0, s.p*.56, 2.5, .025, 2.0, .012, 0x3a4a78, { mat: 13 }); }
 
 function salleBureau(s) {
@@ -1073,7 +1075,9 @@ const ech = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const MOTS = { get travail() { return T('Working'); }, get calcul() { return T('Running'); }, get attend() { return T('Waiting for you'); }, get repos() { return T('Idle'); } };
 let vuL = 0, vuH = 0, vuR = 0, largEti = 0, ratio = 1, reduit = false, bandeau = FICTIF && PARAM.has('reduit'), ouvert = null, survol = null, camBouge = true, muet = false, aDessiner = 0, listeOuverte = PARAM.has('liste') || garde.lit('liste') === true;
 // No drawing when nobody is watching: hidden page, game running, silent server
-const dort = () => !PLAN || document.hidden || etat.enJeu || muet;
+let guideOuvert = false;   // guide.js: the studio rests behind it
+const VITRINE = FICTIF && PARAM.get('vitrine'); if (VITRINE) document.body.classList.add('vitrine');   // the demonstration of the guide (guide.js): a room, or '*' for the whole station
+const dort = () => !PLAN || document.hidden || etat.enJeu || muet || guideOuvert;
 const pct = f => T`${Math.floor(f*100+.001)}%`, s_ = n => n > 1 || (n === 0 && LANG.code !== 'fr') ? 's' : '';   // plural mark: zero is singular in French, plural in English
 const bloqueT = t => !!t && t.couleur === 'alerte';
 const travailDe = e => e.travaux[0] || null;
@@ -1096,16 +1100,16 @@ function etiquetteSession(e) {
   if (t) { const fin = finDe(t), genre = e.etat === 'calcul' ? T('Running')+' · ' : e.etat === 'travail' ? T('Working')+' · ' : '', droite = e.etat === 'attend' ? T('Needs you') : st ? T('Stalled') : fin ? `<s>${genre.length+fin.length > (plus ? 19 : 23) ? '' : genre}${quandFin(t).length > 9 && !t.depasse ? ech(fin.slice(0, fin.length-quandFin(t).length))+'</s>'+ech(quandFin(t).replace(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*day /i, '$1 ').replace(/(lun|mar|mer|jeu|ven|sam|dim)[a-z]*(?:di|che) /, '$1. ')) : '</s>'+ech(fin)}` : MOTS[e.etat];
     h += `<div class="av"><span class="pc${t.fraction === null ? ' mot' : ''}">${t.fraction === null ? T('In progress') : pct(t.fraction)}${plus ? `<em${e.travaux.slice(1).some(bloqueT) ? ` class="al" title="${T('Another task is stalled')}"` : ''}>+${plus}</em>` : ''}</span><span>${droite}</span></div>${jauge(t)}`; }
   else h += `<div class="et"><span>${MOTS[e.etat]}</span><span>${na ? T`${na} agent${s_(na)}` : e.depuis ? T`for ${ech(e.depuis)}` : ''}</span></div>`;
-  return h+'</div>';
+  return h+'</div>'+(GOURMANDE.panne ? '' : GOURMANDE.mention(e));
 }
 function majEtiquettes() {
   const E = etat.sessions.filter(e => !e.sansDev), n = k => E.filter(e => e.etat === k).length;
   for (const s of PLAN.salles) {
-    if (s.genre === 'session') { const e = sess(s.id); if (!e) continue; const t = travailDe(e); s.eti.className = `eti c-${teinte(e, t)}${e.etat === 'attend' ? ' attend' : ''}${bloqueT(t) ? ' arret' : ''}${s.id === ouvert ? ' vue' : ''}`; if (metHTML(s.eti, etiquetteSession(e))) s.hEti = 0; }
+    if (s.genre === 'session') { const e = sess(s.id); if (!e) continue; const t = travailDe(e); s.eti.className = `eti c-${teinte(e, t)}${e.etat === 'attend' ? ' attend' : ''}${bloqueT(t) ? ' arret' : ''}${s.id === ouvert ? ' vue' : ''}${!GOURMANDE.panne && GOURMANDE.mention(e) ? ' fortes' : ''}`; if (metHTML(s.eti, etiquetteSession(e))) s.hEti = 0; }
     else { const a = n('attend'), r = n('repos'), f = etat.finis.length, z = etat.eteintes.length; const h = { machines: () => `${T('Engine room')}<span>${{ tranquille: T('idling'), normal: T('normal load'), charge: T('busy'), fond: T('full power') }[etat.pc.regime]}</span>`, quartiers: () => `${T('Your quarters')}${etat.pc.present ? '' : `<span>${T('away')}</span>`}`, bureau: () => `${T('Your desk')}${a ? `<b>${a > 1 ? T`${a} need you` : T`${a} needs you`}</b>` : ''}`, cafe: () => `${T('Cafeteria')}<span>${r ? T`${r} idle` : T('nobody')}</span>`, archives: () => `${T('Archives')}<span>${f ? f > 1 ? T`${f} finished tasks` : T`${f} finished task` : T('empty')}</span>`, eteint: () => T`${z} sleeping session${s_(z)}`+`<span>${T('view')}</span>` }[s.genre](); if (metHTML(s.eti, `<div class="in">${h}</div>`)) s.hEti = 0; }
   }
   metHTML($('compte'), E.length ? [['travail', T('working'), T('working')], ['calcul', T('running'), T('running')], ['attend', T('needs you'), T('need you')], ['repos', T('idle'), T('idle')]].filter(([k]) => n(k)).map(([k, a, b]) => `<span class="c-${k}"><b>${n(k)}</b> ${n(k) > 1 ? b : a}</span>`).join('') : `<span class="c-repos">${T('No active session')}</span>`);
-  const pc = etat.pc; metHTML($('machine'), (pc.processeur === null ? '' : `<span>${T('CPU')} <b>${T`${Math.round(pc.processeur)}%`}</b></span>`)+(pc.carte === null ? '' : `<span class="cg">${T('GPU')} <b>${T`${Math.round(pc.carte)}%`}</b></span>`)+(pc.memoire === null ? '' : `<span>${T('Memory')} <b>${T`${Math.round(pc.memoire)}%`}</b></span>`)); metHTML($('heure'), ech(etat.heure));
+  metHTML($('heure'), ech(etat.heure));
   majPC(); majGauche(); if (ouvert) remplitFiche(); if (reduit) { cadreMini(); majMini(); } camBouge = true;
 }
 
@@ -1136,23 +1140,23 @@ function ecartDuPont(s, x, y, e) {
 function placeEtiquettes() {
   { const l = Math.round(borne(5.9*cam.k/ratio*Math.cos(cam.az)+14, 178, 236)); if (l !== largEti) { largEti = l; plan.style.setProperty('--le', l+'px'); plan.classList.toggle('serre', l < 218); for (const s of PLAN.salles) s.hEti = 0; } }
   const g = $('gauche'), panneaux = [listeOuverte ? $('liste') : $('btliste'), $('fil')].filter(q => q.offsetHeight).map(q => ({ y: g.offsetTop+(q === $('btliste') ? $('liste').offsetTop : q.offsetTop), x: g.offsetLeft+q.offsetWidth, g: g.offsetLeft, h: q.offsetHeight }));
-  const petit = cam.k/ratio < 27; for (const s of PLAN.salles) if (!s.hEti) { s.hEti = s.eti.offsetHeight; s.lEti = s.eti.offsetWidth; }
+  const petit = cam.k/ratio < 27; for (const s of PLAN.salles) if (!s.hEti) { const f = s.eti.querySelector('.fort'); s.hEti = s.eti.offsetHeight; s.lEti = s.eti.offsetWidth; s.hFort = f ? f.offsetHeight : 0; }   // hFort: the tag of the heaviest session, hanging below
   const e = petit ? Math.max(.72, cam.k/ratio/27) : 1, droite = s => vuL-4-s.lEti*(1+e)/2, gauche = s => 4-s.lEti*(1-e)/2;
   for (const s of PLAN.salles) { const ses = s.genre === 'session'; let x, y; if (s.haut) { const p = ecran(s.cx, 2.46, 0); x = p[0]/ratio-s.lEti/2; y = p[1]/ratio-s.hEti-4+(ses ? 8 : 0); } else { const p = ecran(s.cx, -.30, s.z+s.p+.45); x = p[0]/ratio-s.lEti/2; y = p[1]/ratio+5; if (!ses && !s.pont) [x, y] = surLaVitre(s, e); else if (s.pont) y = Math.min(y, vuH-s.hEti-8); else x += ecartDuPont(s, x, y, e); }
     if (!ouvert) { const rx = s.lEti*(1-e)/2, ry = s.hEti*(1-e)/2; // never half under the left panel, nor outside the page: as close as possible, beside or above
-      for (const q of [...panneaux].reverse()) if (y+s.hEti-ry > q.y-3 && x+rx < q.x+4 && x+s.lEti-rx > q.g) { const dx = q.x+4-x-rx, dy = y+s.hEti-ry-q.y+3; if (dy < dx) y -= dy; else x += dx; }
+      for (const q of [...panneaux].reverse()) if (y+s.hEti-ry+s.hFort*e > q.y-3 && x+rx < q.x+4 && x+s.lEti-rx > q.g) { const dx = q.x+4-x-rx, dy = y+s.hEti-ry+s.hFort*e-q.y+3; if (dy < dx) y -= dy; else x += dx; }
       x = Math.max(gauche(s), Math.min(x, droite(s))); }
     s.xE = x; s.yE = y; }
   // Two neighbouring labels do not overlap: they move apart a little, else at the top the left one goes up and at the bottom the right one goes down
   const place = (rang, sens) => rang.forEach((s, i) => { const libre = s.yE; for (let tour = 0; tour < 2; tour++) { for (let j = i-1; j >= 0; j--) {
-    const v = rang[j], dx = (s.xE+s.lEti/2-v.xE-v.lEti/2)*sens, mx = (s.lEti+v.lEti)/2*e+3-dx, my = (s.hEti+v.hEti)/2*e+3-(s.yE+s.hEti/2-v.yE-v.hEti/2)*sens; if (mx > 0 && my > 0) { if (mx < 46) s.xE += mx*sens; else s.yE += my*sens; } }
+    const v = rang[j], dx = (s.xE+s.lEti/2-v.xE-v.lEti/2)*sens, mx = (s.lEti+v.lEti)/2*e+3-dx, my = (s.hEti+v.hEti)/2*e+(sens > 0 ? v : s).hFort*e+3-(s.yE+s.hEti/2-v.yE-v.hEti/2)*sens; if (mx > 0 && my > 0) { if (mx < 46) s.xE += mx*sens; else s.yE += my*sens; } }
       if (sens < 0 || ouvert || tour) break; let pousse = false; // going down, it may have slid under a panel: move aside, then check the neighbours again
-      for (const q of panneaux) { const rx = s.lEti*(1-e)/2; if (s.yE+s.hEti*(1+e)/2 > q.y-3 && s.yE < q.y+q.h && s.xE+rx < q.x+4 && s.xE+s.lEti-rx > q.g) { s.xE = q.x+4-rx; pousse = true; } } if (!pousse) break; }
+      for (const q of panneaux) { const rx = s.lEti*(1-e)/2; if (s.yE+s.hEti*(1+e)/2+s.hFort*e > q.y-3 && s.yE < q.y+q.h && s.xE+rx < q.x+4 && s.xE+s.lEti-rx > q.g) { s.xE = q.x+4-rx; pousse = true; } } if (!pousse) break; }
     const haut = camLibre ? Math.min(libre, 54) : 60; if (sens < 0 && !ouvert && s.yE < haut) { s.yE = haut; // never under the top bar: if there is no more room in height, move aside
-      for (let j = i-1; j >= 0; j--) { const v = rang[j], mx = s.xE+(s.lEti+v.lEti)/2*e+3+(s.lEti-v.lEti)/2-v.xE; if (mx > 0 && Math.abs(s.yE+s.hEti/2-v.yE-v.hEti/2) < (s.hEti+v.hEti)/2*e) s.xE = Math.max(4-s.lEti*(1-e)/2, s.xE-mx); } }
+      for (let j = i-1; j >= 0; j--) { const v = rang[j], mx = s.xE+(s.lEti+v.lEti)/2*e+3+(s.lEti-v.lEti)/2-v.xE; if (mx > 0 && Math.abs(s.yE+s.hEti/2-v.yE-v.hEti/2) < (s.hEti+v.hEti)/2*e+(s.yE < v.yE ? s : v).hFort*e) s.xE = Math.max(4-s.lEti*(1-e)/2, s.xE-mx); } }
     if (!ouvert) s.xE = Math.max(gauche(s), Math.min(s.xE, droite(s))); });
   const parX = [...PLAN.salles].sort((a, b) => a.cx-b.cx); place(parX.filter(s => !s.haut && !s.pont && s.genre === 'session'), 1); place(parX.filter(s => !s.haut && !s.pont && s.genre !== 'session'), 1); place(parX.filter(s => s.pont), 1); { const c = $('coin'), bas = parX.filter(s => !s.haut && !s.pont && s.genre === 'session'), s = bas[bas.length-1], v = bas[bas.length-2], d = s ? s.lEti*(1-e)/2 : 0; // the last one at the bottom stays above the buttons
-    if (s && c.offsetWidth && s.yE+s.hEti > c.offsetTop && s.xE+s.lEti-d > c.offsetLeft) { s.yE = c.offsetTop-s.hEti-2; if (v && v.yE+v.hEti > s.yE) s.xE = Math.max(s.xE, v.xE+v.lEti-v.lEti*(1-e)/2-d+3); } }
+    if (s && c.offsetWidth && s.yE+s.hEti+s.hFort > c.offsetTop && s.xE+s.lEti-d > c.offsetLeft) { s.yE = c.offsetTop-s.hEti-s.hFort-2; if (v && v.yE+v.hEti+v.hFort > s.yE) s.xE = Math.max(s.xE, v.xE+v.lEti-v.lEti*(1-e)/2-d+3); } }
   place(parX.filter(s => s.haut).reverse(), -1);
   for (const s of PLAN.salles) s.eti.style.transform = `translate(${Math.round(s.xE)}px,${Math.round(s.yE)}px)${petit ? ` scale(${e.toFixed(2)})` : ''}`;
 }
@@ -1200,9 +1204,9 @@ function ouvre(id, sec) { if (!PLAN || !salle(id)) return; if (reduit) return; i
 function ferme() { if (!ouvert) return; ouvert = null; $('fiche').classList.remove('ouv'); document.body.classList.remove('fo'); for (const q of PLAN.salles) q.eti.classList.remove('vue'); vaVers({ ...camBase }); }
 
 // "I'm using the computer"
-// The top bar never pushes a button off the screen: when too full, it removes the least useful first (alert bars, computer figures, counts,
+// The top bar never pushes a button off the screen: when too full, it removes the least useful first (alert bars, counts,
 // slowed calculations, title, alert name). Redone as soon as its content or width changes, before the frame is shown.
-const BARRE = document.querySelector('header'), CRANS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9'];
+const BARRE = document.querySelector('header'), CRANS = ['q1', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9'];
 const deborde = () => $('bopt').getBoundingClientRect().right > BARRE.getBoundingClientRect().right-19;
 function replie() { BARRE.classList.remove(...CRANS); for (const c of CRANS) { if (!deborde()) return; BARRE.classList.add(c); } }
 new ResizeObserver(replie).observe(BARRE); new MutationObserver(replie).observe(BARRE, { subtree: true, childList: true, characterData: true, attributeFilter: ['hidden'] });
@@ -1231,18 +1235,19 @@ function majLigne() { const t = muet ? (etat ? T`No news since ${etat.heure}: th
 let camBase = { k: 40 }, trajet = null, camLibre = false;             // camLibre: the user has moved the view
 function vise(pts, [g, d, h, b], kmax) { const a = cam.R, u = cam.U; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of pts) { const X = a[0]*p[0]+a[2]*p[2], Y = u[0]*p[0]+u[1]*p[1]+u[2]*p[2]; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } const r = ratio, L = cam.l/r, H = cam.h/r; const k = Math.max(4, Math.min((L-g-d)/(x1-x0), (H-h-b)/(y1-y0), (kmax || 1e9)/r)); const cx = (x0+x1)/2 - ((g-d)/2)/k, cy = (y0+y1)/2 + ((h-b)/2)/k; return { k: k*r, x: a[0]*cx+u[0]*cy, y: u[1]*cy, z: a[2]*cx+u[2]*cy }; }
 const coins = () => { const L = PLAN.L, P = PLAN.D; return [[SAS-1.5, 0, PLAN.zc-1.4], [SAS-1.5, -.4, PLAN.zc+1.4], [0, 2.4, 0], [L, 2.4, 0], [L+.5, -.6, P+.5], [0, -.6, P+.5], [L+.5, -.6, 0], [PLAN.pont.x0-.4, -.6, PLAN.F-.2], [PLAN.pont.x1+.4, -.6, PLAN.F-.2]]; };
-const cadreTout = () => vise(coins(), [listeOuverte && !reduit ? 388 : 22, 22, 108, 74], 78*ratio);
+const cadreTout = () => vise(coins(), VITRINE ? [22, 22, 60, 30] : [listeOuverte && !reduit ? 388 : 22, 22, 108, 74], 78*ratio);
 function meilleurAngle() { const az = cam.az; let m = null; for (let a = .26; a <= .66; a += .02) { cam.az = a; majCam(); const c = cadreTout(), v = c.k*(1-.30*Math.abs(a-.52)); if (!m || v > m.v) m = { v, a, c }; } cam.az = az; majCam(); return { ...m.c, az: m.a }; }
 function vaVers(c, sec) { camLibre = false; if (sec || fige || dort()) { Object.assign(cam, c); trajet = null; camSale(); } else trajet = { de: { k: cam.k, x: cam.x, y: cam.y, z: cam.z, az: cam.az }, a: c, t: 0 }; }
 function camSale() { majCam(); decorSale = true; camBouge = true; if (dort()) { aDessiner = 2; reveille(); } }
 function recadre(sec) { camBase = meilleurAngle(); if (ouvert) ouvre(ouvert, sec); else vaVers({ ...camBase }, sec); }
 function placeRoutes() { const c = { ...cam }; Object.assign(cam, camBase); majCam(); for (const v of [...ROUTES, ...LOIN]) { v.r = .088*cam.h/cam.k; const u = (v.e[0]-.5)*cam.l/cam.k, w = (.5-v.e[1])*cam.h/cam.k, { R, U, E } = cam; v.p = [0, 1, 2].map(i => [cam.x, cam.y, cam.z][i]+R[i]*u+U[i]*w-E[i]*26); } Object.assign(cam, c); majCam(); }
+function cadreVitrine() { const s = VITRINE && salle(VITRINE); if (!s) return; trajet = null; Object.assign(cam, vise([[s.x-.4, 0, s.z-.3], [s.x+s.l+.4, 0, s.z-.3], [s.x-.4, 0, s.z+s.p+.8], [s.x+s.l+.4, 0, s.z+s.p+.8], [s.x, 2.4, s.z]], [40, 40, 90, 40])); camSale(); }
 // The page takes the size the server gives to the window: when small, it becomes a banner
 function taille() {
-  vuL = innerWidth; vuH = innerHeight; vuR = devicePixelRatio; if (!PLAN || !vuL || !vuH) return; const petite = vuL < 640 && vuH < 300, etait = reduit; if (petite) bandeau = false; reduit = petite || bandeau; if (reduit && ouvert) { ouvert = null; $('fiche').classList.remove('ouv'); document.body.classList.remove('fo'); } if (reduit) montrePC(false);
+  vuL = innerWidth; vuH = innerHeight; vuR = devicePixelRatio; if (!PLAN || !vuL || !vuH) return; const petite = !VITRINE && vuL < 640 && vuH < 300, etait = reduit; if (petite) bandeau = false; reduit = petite || bandeau; if (reduit && ouvert) { ouvert = null; $('fiche').classList.remove('ouv'); document.body.classList.remove('fo'); } if (reduit) { montrePC(false); if (guideOuvert) GUIDE.bascule(false); }
   document.body.classList.toggle('reduit', reduit); document.body.classList.toggle('flottant', reduit && !petite); const c = $('cadre').getBoundingClientRect(); ratio = reduit ? 2*(devicePixelRatio || 1) : Math.min(1.5, devicePixelRatio || 1); const l = Math.max(2, Math.round(c.width*ratio)), h = Math.max(2, Math.round(c.height*ratio));
   if (toile.width !== l || toile.height !== h || etait !== reduit) { toile.width = cam.l = l; toile.height = cam.h = h; cibles(l, h); faitFond(l, h, reduit); } majCam(); trajet = null;
-  if (reduit) { cam.az = .5; majCam(); cadreMini(true); } else { camBase = meilleurAngle(); placeRoutes(); recadre(true); if (PARAM.has('zoom')) { const [x, z, k] = PARAM.get('zoom').split(',').map(Number); Object.assign(cam, { x, y: .6, z, k: k*ratio }); } }
+  if (reduit) { cam.az = .5; majCam(); cadreMini(true); } else { camBase = meilleurAngle(); placeRoutes(); recadre(true); if (PARAM.has('zoom')) { const [x, z, k] = PARAM.get('zoom').split(',').map(Number); Object.assign(cam, { x, y: .6, z, k: k*ratio }); } cadreVitrine(); }
   camSale(); for (const s of PLAN.salles) s.hEti = 0; etatChange = true; aDessiner = 2; reveille();
 }
 // Compact mode: the most active room, its progress, the alerts
@@ -1285,7 +1290,7 @@ function porte(m, date) { // a message seen live: the drones module decides, on 
 function monte(n) { // (re)builds the studio for these rooms, without reloading the page
   const avant = PLAN; visages(n.sessions); PLAN = fabriquePlan(n); survol = null; batis(); poseEtiquettes();
   if (avant) { for (const s of PLAN.salles) { const a = avant.de(s.id); if (a) s.lum = a.lum; } reloge(avant);
-    if (ouvert && !salle(ouvert)) { ouvert = null; $('fiche').classList.remove('ouv'); document.body.classList.remove('fo'); } camBase = reduit ? camBase : meilleurAngle(); if (reduit) vedette = null; else { placeRoutes(); if (ouvert) recadre(true); else if (camLibre) { cam.x *= PLAN.L/avant.L; camSale(); camLibre = true; } else vaVers({ ...camBase }, true); } }
+    if (ouvert && !salle(ouvert)) { ouvert = null; $('fiche').classList.remove('ouv'); document.body.classList.remove('fo'); } camBase = reduit ? camBase : meilleurAngle(); if (reduit) vedette = null; else { placeRoutes(); if (ouvert) recadre(true); else if (camLibre) { cam.x *= PLAN.L/avant.L; camSale(); camLibre = true; } else { vaVers({ ...camBase }, true); cadreVitrine(); } } }
 }
 function fondu(change) { // the old frame fades over the new one
   rendImage(temps); const v = document.createElement('canvas'); v.className = 'voile'; v.width = toile.width; v.height = toile.height; v.getContext('2d').drawImage(toile, 0, 0); toile.after(v); plan.classList.add('glisse');
@@ -1348,8 +1353,9 @@ function image(dt) {
   if (!reduit) { if (camBouge) { placeEtiquettes(); camBouge = false; } majBulles(); } avanceCSS(); const e = performance.now()-t0; nM++; if (nM > 5) msCPU += (e-msCPU)/Math.min(nM-5, 90); window.mesure = +(msCPU+msGPU).toFixed(2); window.mesureDetail = { processeur: +msCPU.toFixed(2), carte: +msGPU.toFixed(2) };
 }
 // A hiccup does not leave a dead frame: the page reloads, without insisting
-function accroc(e) { console.error(e); if (accroc.vu || fige) return; accroc.vu = true; let n = 0; try { n = +sessionStorage.getItem('accrocs') || 0; sessionStorage.setItem('accrocs', n+1); } catch { n = 9; } dire(n < 3 ? T('The drawing hit a snag, reloading the page') : T('The drawing hit a snag: close the window and open it again'), 3600); if (n < 3) setTimeout(() => location.reload(), 4000); }
-setTimeout(() => { try { sessionStorage.removeItem('accrocs'); } catch { /* nothing */ } }, 600000);
+const ACCROCS = VITRINE ? 'accrocs-vitrine' : 'accrocs';   // the demonstration of the guide does not count its failures with those of the real studio
+function accroc(e) { console.error(e); if (accroc.vu || fige) return; accroc.vu = true; let n = 0; try { n = +sessionStorage.getItem(ACCROCS) || 0; sessionStorage.setItem(ACCROCS, n+1); } catch { n = 9; } dire(n < 3 ? T('The drawing hit a snag, reloading the page') : T('The drawing hit a snag: close the window and open it again'), 3600); if (n < 3) setTimeout(() => location.reload(), 4000); }
+setTimeout(() => { try { sessionStorage.removeItem(ACCROCS); } catch { /* nothing */ } }, 600000);
 let avant = 0, prochaine = 0, nImg = 0, roule = false; // thirty frames per second at most, whatever the screen; fifteen at night when you are away, except for an alert, a gesture on the page or a shooting star
 let geste = -1e9; for (const q of ['pointermove', 'pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { geste = performance.now(); }, { capture: true, passive: true });
 const cadence = () => PC.nuit > .99 && !etat.pc.present && ALERTE.jaune+ALERTE.rouge < .001 && !trajet && Math.abs(rot) < .002 && performance.now()-geste > 8000 && !PC.file ? 1000/15 : 1000/30;
@@ -1368,7 +1374,7 @@ if (PARAM.has('mesure')) setInterval(() => console.log('MESURE', window.mesure, 
 
 function ouvrirExemple() {
   avanceVite = true; recu(EXEMPLE.lire()); const n = Math.round((parseFloat(PARAM.get('avance')) || 0)*30); for (let i = 0; i < Math.max(n, 1); i++) pas(1/30); avanceVite = false; for (const s of PLAN.salles) s.lum = null; majLumiere(.03, true);
-  const f = PARAM.get('fiche') || (PARAM.has('archives') ? '#archives' : PARAM.has('eteintes') ? '#eteintes' : PARAM.has('bureau') ? '#bureau' : ''); if (f) ouvre(f, true); if (PARAM.has('pc')) { prevoit = PARAM.get('pc') === '2'; pcOuvert = true; majPC(); } etatChange = true; reveille();
+  const f = PARAM.get('fiche') || (PARAM.has('archives') ? '#archives' : PARAM.has('eteintes') ? '#eteintes' : PARAM.has('bureau') ? '#bureau' : ''); if (f) ouvre(f, true); if (PARAM.has('pc')) { prevoit = PARAM.get('pc') === '2'; pcOuvert = true; majPC(); } etatChange = true; reveille(); if (VITRINE && parent !== window) requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage('studio pret', '*')));
 }
 majLigne();
 // The demo served by the engine keeps the real settings, and reloads when a file of web/ changes

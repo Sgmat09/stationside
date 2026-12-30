@@ -1,13 +1,14 @@
-"""The pace of the computer: how loaded it is, whether it is night in the studio, and whether the human is there.
+"""The pace of the computer: how loaded it is, what each session uses of it, whether it is night in the studio, and whether the human is there.
 
 Of the human, only this is looked at: since when mouse and keyboard have not moved, whether the screen is locked, and whether the
 program in front fills the screen. Never what is typed, nor what is displayed.
 
 Windows: system calls. Linux: /proc, /sys, and small commands that are usually there. macOS: small commands too (written from their
-documentation, never tried on a Mac). What cannot be read is left out: no graphics card, a human always there, no full-screen program.
+documentation, never tried on a Mac). What cannot be read is left out: no graphics card, no disk, no network, a human always there, no full-screen program.
 """
 import ctypes
 import glob
+import math
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ from .processes import MAC, WINDOWS
 SMOOTH_S = 20  # every load is the average of these last seconds
 JUDGE_S = 10  # no level before the load has been seen for that long
 BACK_S = 3 * 60  # how long a return is announced
+SOFT_S = 6  # disks, network and shares of the sessions follow the reading within a few seconds
 MARGIN = 10  # a level is only left ten points below its threshold
 LEVELS = "calm", "normal", "busy", "full"
 
@@ -48,6 +50,73 @@ class Average:
         self.value = sum(length * v for length, v in parts) / self.seen if parts else None
 
 
+def soften(old, new, elapsed):
+    """A value that follows its reading in a few seconds, without jumping."""
+    return new if old is None else old + (new - old) * (1 - math.exp(-max(0, elapsed) / SOFT_S))
+
+
+class Shares:
+    """What each room uses of the computer (0 to 100): its session and all it started."""
+    ENOUGH, GAP = 5, 3  # in %: below, no room is "the heaviest"; what it takes more to take that place
+
+    def __init__(self):
+        self.families = {}  # room -> pids
+        self._base, self._gpu, self._first = {}, {}, None
+
+    def programs(self, families, processes, cores, count, memory):
+        """After each reading of the programs. cores: pid -> cores used; count and memory: those of the computer."""
+        self.families, self._base = {r: pids for r, pids in families.items() if pids}, {}
+        for room, pids in self.families.items():
+            used = [cores(p) for p in pids]
+            cpu = min(100.0, 100 * sum(c or 0 for c in used) / max(count, 1)) if any(c is not None for c in used) else None
+            here = [processes[p].memory for p in pids if p in processes]
+            self._base[room] = cpu, min(100.0, 100 * sum(here) / memory) if memory else None
+        self._gpu = {r: v for r, v in self._gpu.items() if r in self.families}
+
+    def card(self, engines, elapsed, ignore=()):
+        """engines: {pid: {engine: 0 to 100}}, or None when the graphics card does not say who uses it."""
+        if engines is None:
+            self._gpu = {}
+            return
+        for room, pids in self.families.items():
+            total = {}
+            for pid in pids:
+                for engine, v in engines.get(pid, {}).items() if pid not in ignore else ():
+                    total[engine] = total.get(engine, 0) + v
+            self._gpu[room] = min(100.0, soften(self._gpu.get(room), max(total.values(), default=0.0), elapsed))
+
+    def uses(self, room):
+        """dict(cpu, gpu, memory), each 0 to 100 or None; None when this room has no program we know."""
+        cpu, memory = self._base.get(room, (None, None))
+        all3 = dict(cpu=cpu, gpu=self._gpu.get(room), memory=memory)
+        return {k: None if v is None else round(v) for k, v in all3.items()} if cpu is not None else None
+
+    def heaviest(self, rooms):
+        """The room that uses the most of anything, or None. It keeps its place as long as no other one is clearly above."""
+        most = {r: max(v for v in (*self._base[r], self._gpu.get(r), 0) if v is not None) for r in rooms if r in self._base and self._base[r][0] is not None}
+        top = max(most, key=most.get, default=None)
+        if self._first in most and most[top] < most[self._first] + self.GAP:
+            top = self._first
+        if top is not None and most[top] < self.ENOUGH - (self.GAP if top == self._first else 0):
+            top = None
+        self._first = top
+        return top
+
+
+class Rates:
+    """Counters that only go up -> how much per second since the previous reading. {name: (a, b…)} in and out."""
+
+    def __init__(self):
+        self._before = None
+
+    def per_second(self, counters, now):
+        """None: nothing to read, or first reading. A counter that is new or started again from zero does not count this time."""
+        before, self._before = self._before, (now, counters) if counters else None
+        if not before or not counters or now <= before[0]:
+            return None
+        return {n: tuple(max(0, b - a) / (now - before[0]) for a, b in zip(before[1][n], v)) for n, v in counters.items() if n in before[1]}
+
+
 def _numbers(d, *names):
     """d, if it is a dictionary with a number under each of these names; else None."""
     return d if isinstance(d, dict) and all(type(d.get(n)) in (int, float) for n in names) else None
@@ -59,6 +128,8 @@ class Machine:
     def __init__(self, settings, memory=None, resumed=False, probe=None):
         self._settings, self._probe = settings, probe or _Probe()
         self.ignore = set()  # our own window
+        self.shares, self._disks, self._network, self._read = Shares(), [], None, {}
+        self._measured = time.monotonic()
         self._cpu, self._gpu, self._memory, self._playing = Average(), Average(), 0, False
         self._level, self._judged, self._calm = 1, False, None  # "normal" until the load has been seen
         self._last = None  # last known sign of the human
@@ -85,6 +156,10 @@ class Machine:
         self._cpu.add(now, p.cpu())
         self._gpu.add(now, p.gpu(self.ignore))
         self._memory = p.memory()
+        clock = time.monotonic()
+        elapsed, self._measured = clock - self._measured, clock
+        self.shares.card(p.gpu_by_program(), elapsed, self.ignore)
+        self._flows(p.disks(), p.network(), clock, elapsed)
         front = p.front()
         self._playing = bool(front and front[1] and front[0] not in self.ignore)
         if max(self._cpu.seen, self._gpu.seen) >= JUDGE_S:
@@ -94,6 +169,25 @@ class Machine:
             self._watch(now, *gesture, self._playing)
         if self._back and not 0 <= now - self._back["until"] < BACK_S:
             self._back = None
+
+    def _flows(self, disks, network, clock, elapsed):
+        """The disks and the network, softened. A reading that failed keeps the previous one, for a while."""
+        for what, value in (("disks", disks), ("network", network)):
+            if value is not None:
+                self._read[what] = clock
+        if disks is not None:
+            before = dict(self._disks)
+            self._disks = [(name, soften(before.get(name), load, elapsed)) for name, load in disks]
+        elif clock - self._read.get("disks", clock) > SMOOTH_S:
+            self._disks = []
+        if network is not None:
+            self._network = tuple(soften(a, b, elapsed) for a, b in zip(self._network or (None, None), network))
+        elif clock - self._read.get("network", clock) > SMOOTH_S:
+            self._network = None
+
+    def total_memory(self):
+        """In bytes; 0 when unknown."""
+        return self._probe.total_memory()
 
     def _judge(self, load):
         yellow = self._setting("yellow_alert", 55)
@@ -139,13 +233,21 @@ class Machine:
                 self._calm = now
         gpu = self._gpu.value
         return dict(cpu=round(self._cpu.value or 0), gpu=None if gpu is None else round(gpu), memory=round(self._memory), level=level,
+                    disks=[dict(name=name, load=round(load)) for name, load in self._disks],
+                    network=self._network and dict(zip(("received", "sent"), map(round, self._network))),
                     night=self._calm is not None and now - self._calm >= 60 * self._setting("night_after_minutes", 20),
                     present=self._absence is None, playing=self._playing)
 
 
+def _total(rates):
+    return tuple(sum(v[k] for v in rates.values()) for k in (0, 1)) if rates else None
+
+
 # --- Windows -----------------------------------------------------------------------------------------------------------
-# A probe has five readings: cpu() and memory(), 0 to 100; gpu(ignored pids), 0 to 100 or None; gesture(): None or (seconds without
-# touching anything or None, locked); front(): None or (pid of the program in front, it fills the screen).
+# What a probe reads: cpu() and memory(), 0 to 100; gpu(ignored pids), 0 to 100 or None; gesture(): None or (seconds without touching
+# anything or None, locked); front(): None or (pid of the program in front, it fills the screen); then, None when it cannot be read:
+# gpu_by_program(), {pid: {engine: 0 to 100}} at the last gpu(); disks(), [(name, 0 to 100: share of the time it works)];
+# network(), (bytes received, bytes sent) per second, real cards only; total_memory(), in bytes, or 0.
 
 if WINDOWS:
     from ctypes import wintypes
@@ -162,6 +264,10 @@ if WINDOWS:
 
     class _MemoryStatus(ctypes.Structure):
         _fields_ = [("size", wintypes.DWORD), ("load", wintypes.DWORD)] + [(n, ctypes.c_uint64) for n in "abcdefg"]
+
+    class _NetworkCard(ctypes.Structure):  # MIB_IF_ROW2
+        _fields_ = [("luid", ctypes.c_uint64), ("_a", ctypes.c_byte * 1144), ("flags", ctypes.c_uint8), ("_b", ctypes.c_byte * 55),
+                    ("received", ctypes.c_uint64), ("_c", ctypes.c_uint64 * 8), ("sent", ctypes.c_uint64), ("_d", ctypes.c_uint64 * 8)]
 
     class _MonitorInfo(ctypes.Structure):
         _fields_ = [("size", wintypes.DWORD), ("all", wintypes.RECT), ("free", wintypes.RECT), ("flags", wintypes.DWORD)]
@@ -196,8 +302,10 @@ if WINDOWS:
         and the busiest engine gives the figure. Between two readings, it is their average."""
         PATH = r"\GPU Engine(*)\Utilization Percentage"
         NAME = re.compile(r"pid_(\d+)_(luid_\w+?_phys_\d+_eng_\d+)")
+        ZEROS = False  # the engines at rest are left out
 
         def __init__(self):
+            self.last = None  # the last values, to know who uses the card
             self._query = self._counter = None
             self._again, self._seen, self._size = 0, False, 200_000
             try:
@@ -228,10 +336,11 @@ if WINDOWS:
                 return None
             if self._pdh.PdhCollectQueryData(self._query):  # the driver restarted, for instance: start again later
                 self._pdh.PdhCloseQuery(self._query)
-                self._query, self._again = None, time.monotonic() + 60
+                self._query, self._again, self.last = None, time.monotonic() + 60, None
                 return None
             first, self._seen = not self._seen, True
-            return None if first else self.busiest(self._instances(), ignored)
+            self.last = None if first else self._instances()
+            return self.busiest(self.last, ignored)
 
         def _instances(self):
             """[(name, value)]: one per program and per engine, several hundred in all; None when it cannot be read."""
@@ -246,7 +355,7 @@ if WINDOWS:
                 return None
             values = ctypes.cast(buffer, ctypes.POINTER(_CounterValue))
             # (A brand new program has no value yet: its status is neither 0 nor 1.)
-            return [(values[i].name, values[i].value) for i in range(count.value) if values[i].status in (0, 1) and values[i].value > 0]
+            return [(values[i].name, values[i].value) for i in range(count.value) if values[i].status in (0, 1) and (self.ZEROS or values[i].value > 0)]
 
         @classmethod
         def busiest(cls, instances, ignored=()):
@@ -258,6 +367,50 @@ if WINDOWS:
                 if m and int(m.group(1)) not in ignored:
                     engines[m.group(2)] = engines.get(m.group(2), 0) + value
             return min(100.0, max(engines.values(), default=0.0))
+
+        @classmethod
+        def by_program(cls, instances):
+            if instances is None:
+                return None
+            out = {}
+            for name, value in instances:
+                m = cls.NAME.match(name)
+                if m:
+                    engines = out.setdefault(int(m.group(1)), {})
+                    engines[m.group(2)] = engines.get(m.group(2), 0) + value
+            return out
+
+    class _Disks(_Counter):
+        """The share of the time each disk works, like "Active time" in the Task Manager; only the disks that have a letter."""
+        PATH = r"\PhysicalDisk(*)\% Idle Time"
+        NAME = re.compile(r"\d+((?: [A-Z]:)+)$")
+        ZEROS = True  # never idle: a disk flat out
+
+        @classmethod
+        def busiest(cls, instances, ignored=()):
+            if instances is None:
+                return None
+            found = ((cls.NAME.match(name), value) for name, value in instances)
+            return sorted((m.group(1).strip(), min(100.0, max(0.0, 100 - value))) for m, value in found if m)
+
+    def _cards():
+        """{card: (bytes received, bytes sent)} since the start of the computer, for the real network cards; None when it cannot be read."""
+        p = ctypes.c_void_p()
+        try:
+            helper = ctypes.WinDLL("iphlpapi")
+            helper.GetIfTable2.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+            helper.FreeMibTable.argtypes, helper.FreeMibTable.restype = [ctypes.c_void_p], None
+            if helper.GetIfTable2(ctypes.byref(p)):
+                return None
+        except (OSError, AttributeError):
+            return None
+        try:
+            count = ctypes.cast(p, ctypes.POINTER(wintypes.ULONG))[0]
+            rows = ctypes.cast(p.value + 8, ctypes.POINTER(_NetworkCard))
+            # Flags: 1, a real card; 2, a filter laid over one, which counts the same bytes again.
+            return {rows[i].luid: (rows[i].received, rows[i].sent) for i in range(count) if rows[i].flags & 3 == 1}
+        finally:
+            helper.FreeMibTable(p)
 
     def _locked():
         """Locked, or somebody else's account on screen. A permission request of Windows does not count."""
@@ -276,7 +429,7 @@ if WINDOWS:
 
     class _Probe:
         def __init__(self):
-            self._card, self._before = _Counter(), self._times()
+            self._card, self._before, self._drives, self._net = _Counter(), self._times(), _Disks(), Rates()
 
         @staticmethod
         def _times():
@@ -293,8 +446,21 @@ if WINDOWS:
             m = _MemoryStatus(size=ctypes.sizeof(_MemoryStatus))
             return m.load if _k32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
 
+        def total_memory(self):
+            m = _MemoryStatus(size=ctypes.sizeof(_MemoryStatus))
+            return m.a if _k32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
+
         def gpu(self, ignored):
             return self._card.read(ignored)
+
+        def gpu_by_program(self):
+            return self._card.by_program(self._card.last)
+
+        def disks(self):
+            return self._drives.read(())
+
+        def network(self):
+            return _total(self._net.per_second(_cards(), time.monotonic()))
 
         def gesture(self):
             i = _LastInput(size=ctypes.sizeof(_LastInput))
@@ -382,6 +548,18 @@ class _Background:
         """(Our own window cannot be told apart here.)"""
         return self.get("gpu")
 
+    def gpu_by_program(self):
+        return None
+
+    def disks(self):
+        return None
+
+    def network(self):
+        return None
+
+    def total_memory(self):
+        return 0
+
     def front(self):
         return None
 
@@ -389,7 +567,7 @@ class _Background:
 class _Linux(_Background):
     def __init__(self):
         super().__init__()
-        self._before = self._times()
+        self._before, self._drives, self._net = self._times(), Rates(), Rates()
         self._smi = shutil.which("nvidia-smi", path=os.environ.get("PATH", "") + ":/usr/bin:/usr/lib/wsl/lib")
         self._idle, self._look = None, 0.0  # how to read the idle time on this desktop, and when to look for it again
 
@@ -407,6 +585,34 @@ class _Linux(_Background):
         m = dict(re.findall(r"^(\w+):\s+(\d+)", _file("/proc/meminfo"), re.M))
         total, free = int(m.get("MemTotal", 0)), int(m.get("MemAvailable", m.get("MemFree", 0)))
         return 100 * (1 - free / total) if total else 0
+
+    def total_memory(self):
+        m = re.search(r"^MemTotal:\s+(\d+)", _file("/proc/meminfo"), re.M)
+        return 1024 * int(m.group(1)) if m else 0
+
+    def disks(self):
+        """The time each real disk had something to do (13th column of /proc/diskstats, in milliseconds)."""
+        rates = self._drives.per_second(self.busy_time(_file("/proc/diskstats"), self._real_disk), time.monotonic())
+        return sorted((n, min(100.0, v[0] / 10)) for n, v in rates.items()) if rates else None
+
+    @staticmethod
+    def _real_disk(name):
+        return os.path.exists(f"/sys/block/{name}/device")  # no partition, nor loop, zram, dm…
+
+    @staticmethod
+    def busy_time(text, real):
+        rows = [line.split() for line in text.splitlines()]
+        return {r[2]: (int(r[12]),) for r in rows if len(r) > 12 and int(r[3]) + int(r[7]) and real(r[2])}
+
+    def network(self):
+        text = _file("/proc/net/dev")
+        return _total(self._net.per_second(self.cards(text, lambda n: os.path.exists(f"/sys/class/net/{n}/device")), time.monotonic()))
+
+    @staticmethod
+    def cards(text, real):
+        """/proc/net/dev -> {card: (bytes received, bytes sent)}; real cards only, not those of virtual machines, containers or VPNs."""
+        found = re.findall(r"^\s*([^\s:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)", text, re.M)
+        return {n: (int(a), int(b)) for n, a, b in found if real(n)}
 
     def read(self):
         session = dict(line.split("=", 1) for line in self._session().splitlines() if "=" in line)
@@ -454,7 +660,11 @@ class _Linux(_Background):
 
 
 class _Mac(_Background):
-    """Never tried on a real Mac: every answer that is not understood simply counts as unknown."""
+    """Never tried on a real Mac: every answer that is not understood simply counts as unknown. The disks are not read."""
+
+    def __init__(self):
+        super().__init__()
+        self._net = Rates()
 
     def cpu(self):
         return self.get("cpu")
@@ -462,13 +672,28 @@ class _Mac(_Background):
     def memory(self):
         return self.get("memory") or 0
 
+    def total_memory(self):
+        return self.get("total") or 0
+
+    def network(self):
+        return self.get("network")
+
+    @staticmethod
+    def cards(text):
+        """`netstat -ibn` -> {card: (bytes received, bytes sent)}: one line per address, the one of the card itself has <Link#…>."""
+        rows = [line.split() for line in text.splitlines()]
+        return {r[0]: (int(r[-5]), int(r[-2])) for r in rows
+                if len(r) >= 10 and re.match(r"en\d+$", r[0]) and r[2].startswith("<Link#") and r[-5].isdigit() and r[-2].isdigit()}
+
     def read(self):
         idle = re.search(r'"HIDIdleTime"\s*=\s*(\d+)', _run("ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOHIDSystem"))  # nanoseconds
         users = _run("ioreg", "-n", "Root", "-d", "1", "-w", "0")
         cards = re.findall(r'"Device Utilization %"\s*=\s*(\d+)', _run("ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"))
         cpu = [float(n) for n in re.findall(r"[\d.]+", _run("ps", "-A", "-o", "%cpu="))]
+        total = _run("sysctl", "-n", "hw.memsize").strip()
         return dict(cpu=min(100.0, sum(cpu) / (os.cpu_count() or 1)) if cpu else None,
-                    memory=self.used(_run("vm_stat"), _run("sysctl", "-n", "hw.memsize")),
+                    memory=self.used(_run("vm_stat"), total), total=int(total) if total.isdigit() else 0,
+                    network=_total(self._net.per_second(self.cards(_run("netstat", "-ibn")), time.monotonic())),
                     gpu=min(100, max(map(int, cards))) if cards else None,
                     touched=time.time() - int(idle.group(1)) / 1e9 if idle else None,
                     locked=bool(re.search(r'"CGSSessionScreenIsLocked"\s*=\s*(Yes|1|true)', users)) if users else None)

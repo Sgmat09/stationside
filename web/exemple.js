@@ -1,19 +1,21 @@
 // An example state and scenario, for screenshots and tests (?exemple=1, or the file opened directly): the same contract as the
 // real server (docs/PROTOCOL.md), without a server. The page reads EXEMPLE.lire(), and EXEMPLE.pas(dt) makes time pass.
 // Switches, to add to the address and to combine:
-//   regime=tranquille|normal|charge|fond   use of the PC (processor, graphics card and memory follow)
+//   regime=tranquille|normal|charge|fond   use of the PC (processor, graphics card, memory, disks and network follow)
 //   nuit=1                                 nothing has moved for twenty minutes
 //   absent=1 · retour=1                    the human is away · comes back after RETOUR_A seconds
 //   genre=compile|essais|simule|jeu|images|envoi   every room at the same work; genre=tous: one per room
 //   evenement=fini|fini-grand|rate|rate-grand|memoire|memoire-grand   after EVENEMENT_A seconds; several, separated by commas
 //   annonce=1 (to all the other rooms) · annonce=3 (to three)   at the same moment, one drone to each
+//   montre=rien|agents|attend|repond|reserve|message|fini   a single little story, for the guide of the animations
 //   scenario=tout                          everything, one after the other, in four minutes
 //   amenagement=0 to 7                     every room furnished the same (0 office · 1 corner · 2 shared · 3 lounge · 4 workshop · 5 reading · 6 cockpit · 7 garden)
+//   vitrine=<room>|*                       only that room, or the whole station, without the bars and buttons (the guide shows it so)
 //   salles=0 to 12 · eteintes=0 (no sleeping session) · avance=seconds · fige=1 (a still picture) · fiche=%23machines
 'use strict';
 const ETAT_EXEMPLE = {
   version: 'exemple', heure: '23:43', enJeu: false, caches: 0, avis: '',
-  pc: { reserve: false, jusqua: null, ralentis: 0, prochain: '20:00', processeur: 34, carte: 22, memoire: 41, regime: 'normal', nuit: false, present: true, retour: null, moments: [{ id: 1, texte: 'every day, from 20:00 to 23:00' }] },
+  pc: { reserve: false, jusqua: null, ralentis: 0, prochain: '20:00', processeur: 34, carte: 22, memoire: 41, disques: [{ nom: 'C:', part: 3 }, { nom: 'D:', part: 18 }], reseau: { recu: 12.4e6, envoye: 8e5 }, regime: 'normal', nuit: false, present: true, retour: null, moments: [{ id: 1, texte: 'every day, from 20:00 to 23:00' }] },
   sessions: [
     { id: 'analysis', nom: 'Sales data analysis', etat: 'calcul', depuis: '2 h 45', geste: 'Waits for the computation to end',
       agents: [], travaux: [
@@ -76,8 +78,13 @@ const SCENARIO_TOUT = { duree: 240, faits: [
   { a: 162, fait: 'regime', regime: 'tranquille' },
   { a: 188, fait: 'nuit', oui: true },
   { a: 212, fait: 'retour' } ] };                          // the night ends, a robot brings the summary
-const USAGES = { tranquille: [8, 4, 38], normal: [34, 22, 41], charge: [69, 46, 63], fond: [97, 91, 82] };   // processor, graphics card, memory
+const USAGES = { tranquille: [8, 4, 38, 0, 1, 4e4, 1e4], normal: [34, 22, 41, 3, 18, 12.4e6, 8e5], charge: [69, 46, 63, 36, 58, 45e6, 6e6], fond: [97, 91, 82, 74, 96, 118e6, 32e6] };   // processor, graphics card, memory, disks C: and D:, received and sent per second
 const GENRES_EXEMPLE = [['compile', 'Builds the app'], ['simule', 'Simulates the traffic'], ['essais', 'Runs the tests'], ['jeu', 'Tries it out'], ['images', 'Looks at a picture'], ['envoi', 'Publishes the site']];
+// A single little story, for the guide of the animations (montre=…); "rien": ordinary life
+const DEMONSTRATIONS = {
+  rien: [], agents: [1, 4, 8].map((a, i) => ({ a, fait: 'agent_arrive', session: 'analysis', agent: { id: 'g' + i, nom: 'helper', geste: 'Writes the code' } })).concat({ a: 34, fait: 'agent_part', session: 'analysis', agent: 'g0' }),
+  attend: [{ a: 1, fait: 'attend', session: 'website' }], repond: [{ a: 4, fait: 'repond', session: 'translation' }], reserve: [{ a: 2, fait: 'pc_reserve', oui: true }],
+  message: [{ a: 1, fait: 'message', de: 'mobile', vers: 'analysis', texte: 'Are your sales figures final?' }], fini: [{ a: 1, fait: 'fini', session: 'website', titre: 'Three home page mockups', resultat: 'Chosen: the third one' }] };
 const RETOUR_A = 4, EVENEMENT_A = 3;
 // The texts above stay in English here; those of web/lang/<code>.json take their place when the page reads them
 const traduit = v => typeof v === 'string' ? LANG.words[v] ?? v : Array.isArray(v) ? v.map(traduit) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /^(id|session|de|vers|etat|genre|couleur|regime)$/.test(k) ? x : traduit(x)])) : v;
@@ -87,13 +94,13 @@ const EXEMPLE = (() => {
   for (const f of depart.finis) { f.date = new Date((maintenant - f.jours * 86400) * 1000).setHours(...f.quand.split(':'), 0, 0) / 1000; f.sessionNom = (ETAT_EXEMPLE.sessions.find(s => s.id === f.session) || {}).nom || ''; }
   if (AMENAGEMENTS[Q.get('amenagement')]) AMENAGEMENTS.splice(0, AMENAGEMENTS.length, AMENAGEMENTS[Q.get('amenagement')]);   // a single one chosen: every room has it
   if (Q.get('eteintes') === '0') depart.eteintes = [];
-  const usage = (e, r) => { e.pc.regime = r; [e.pc.processeur, e.pc.carte, e.pc.memoire] = USAGES[r]; }, dorment = e => { for (const s of e.sessions) if (s.etat !== 'attend') Object.assign(s, { etat: 'repos', geste: '', genre: '', agents: [], travaux: [] }); };
+  const usage = (e, r) => { e.pc.regime = r; const [p, c, m, C, D, recu, envoye] = USAGES[r]; Object.assign(e.pc, { processeur: p, carte: c, memoire: m, disques: [{ nom: 'C:', part: C }, { nom: 'D:', part: D }], reseau: { recu, envoye } }); }, dorment = e => { for (const s of e.sessions) if (s.etat !== 'attend') Object.assign(s, { etat: 'repos', geste: '', genre: '', agents: [], travaux: [] }); };
   const auTravail = (e, quoi) => e.sessions.forEach((s, i) => { const [genre, geste] = GENRES_EXEMPLE.find(g => g[0] === quoi) || GENRES_EXEMPLE[i % GENRES_EXEMPLE.length], vite = genre === 'images' || genre === 'envoi'; Object.assign(s, { genre, geste, question: '', etat: vite ? 'travail' : 'calcul' });
     if (vite) s.travaux = []; else s.travaux = [{ nom: 'genre-' + i, titre: geste, fraction: .08 + (i * .37) % .85, fin: '00:40', coeurs: [8, 3, 5, 1][i % 4], mesure: '', pourquoi: 'The computation is moving, the session waits for it', couleur: 'bon', etapes: [], journal: [] }]; if (!s.agents.length) s.agents = [{ id: 'g' + i, nom: 'helper', geste }]; });
   const calme = Q.get('regime') === 'tranquille' || Q.has('nuit') && Q.get('nuit') !== '0'; // nothing runs: no comings and goings either
   if (calme) { dorment(depart); usage(depart, 'tranquille'); depart.pc.nuit = Q.has('nuit') && Q.get('nuit') !== '0'; } else if (USAGES[Q.get('regime')]) usage(depart, Q.get('regime'));
   if (Q.has('genre')) auTravail(depart, Q.get('genre')); if (Q.has('absent') || Q.has('retour')) depart.pc.present = false;
-  const seuls = calme || Q.has('annonce') || Q.has('genre') || Q.has('evenement') || Q.has('retour') || Q.has('absent'), faits = seuls && !tout ? [] : scenario.faits.slice();   // a switch that tells something: nothing else gets mixed in
+  const seuls = calme || Q.has('annonce') || Q.has('genre') || Q.has('evenement') || Q.has('retour') || Q.has('absent') || Q.has('montre'), faits = seuls && !tout ? structuredClone(DEMONSTRATIONS[Q.get('montre')] || []) : scenario.faits.slice();   // a switch that tells something: nothing else gets mixed in
   if (!tout) { if (Q.has('retour')) faits.push({ a: RETOUR_A, fait: 'retour' }); (Q.get('evenement') || '').split(',').filter(Boolean).forEach((quoi, i) => faits.push({ a: EVENEMENT_A + i * 2, fait: 'evenement', quoi }));
     if (Q.has('annonce')) faits.push({ a: EVENEMENT_A, fait: 'annonce', texte: 'The API has changed: pull the latest version', combien: Math.max(0, parseInt(Q.get('annonce'))-1) && parseInt(Q.get('annonce')) }); }
   let e = structuredClone(depart), t = 0, fait = 0, tour = 0, vu = 0, main = false;
@@ -124,7 +131,8 @@ const EXEMPLE = (() => {
     else if (f.fait === 'fini') { s.travaux = s.travaux.filter(w => w.titre !== f.titre); e.finis.unshift({ id: 'fini' + tour, quand: e.heure, date: maintenant + t, session: s.id, sessionNom: s.nom, titre: f.titre, resultat: f.resultat, bon: true, duree: 40 * 60 }); }
   };
   return {
-    lire: () => { e.maintenant = maintenant + t; e.heure = `23:${43 + Math.min(16, Math.floor(t / 60))}`; return traduit(structuredClone(e)); },
+    lire: () => { e.maintenant = maintenant + t; e.heure = `23:${43 + Math.min(16, Math.floor(t / 60))}`; const parts = s => { const n = s.travaux.reduce((a, w) => a + w.coeurs, 0); return { processeur: Math.min(100, Math.round(n * 4.2)), carte: s.genre === 'jeu' ? 28 : 0, memoire: Math.round(1 + n * .6) }; };
+      for (const s of e.sessions) s.prend = parts(s); const fort = s => Math.max(...Object.values(s.prend)), tete = [...e.sessions].sort((a, b) => fort(b) - fort(a))[0]; e.pc.gourmande = tete && fort(tete) >= 5 ? tete.id : null; return traduit(structuredClone(e)); },
     pas(dt) { // returns true when there is something new to read
       t += dt; let neuf = false; const allure = e.pc.reserve ? .4 : 1;
       for (const s of e.sessions) for (const w of s.travaux) if (w.fraction !== null) w.fraction = Math.min(.99, w.fraction + vitesse(s, w) * dt * allure);

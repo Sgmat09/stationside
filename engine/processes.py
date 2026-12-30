@@ -15,12 +15,12 @@ MAC = sys.platform == "darwin"
 
 
 class Process:
-    """One program. `cpu`: seconds of processor used; `started`: seconds since 1970, or 0. A pid can be used again later, the pair
-    (pid, started) cannot. `command` is only read when asked for."""
-    __slots__ = ("pid", "parent", "name", "cpu", "started", "_command")
+    """One program. `cpu`: seconds of processor used; `memory`: bytes; `started`: seconds since 1970, or 0. A pid can be used again later, the pair
+    (pid, started) cannot. `command` and `memory` are only read when asked for."""
+    __slots__ = ("pid", "parent", "name", "cpu", "_memory", "started", "_command")
 
-    def __init__(self, pid, parent=0, name="", command="", cpu=0.0, started=0.0):
-        self.pid, self.parent, self.name, self.cpu, self.started = pid, parent, name, cpu, started
+    def __init__(self, pid, parent=0, name="", command="", cpu=0.0, started=0.0, memory=0):
+        self.pid, self.parent, self.name, self.cpu, self.started, self._memory = pid, parent, name, cpu, started, memory
         self._command = command
 
     @property
@@ -29,12 +29,18 @@ class Process:
             self._command = self._command()
         return self._command
 
+    @property
+    def memory(self):
+        if callable(self._memory):
+            self._memory = self._memory()
+        return self._memory
+
     def __repr__(self):
         return f"Process({self.pid}, {self.name!r})"
 
 
-def descendants(pid, processes):
-    """The pids of everything this program started, directly or not (without itself)."""
+def descendants(pid, processes, others=()):
+    """The pids of everything this program started, directly or not (without itself, nor the `others` and what those started)."""
     children = {}
     for p in processes.values():
         children.setdefault(p.parent, []).append(p)
@@ -43,10 +49,20 @@ def descendants(pid, processes):
         parent = processes.get(todo.pop())
         for p in children.get(parent.pid, ()) if parent else ():
             # Older than its "parent": the real one is gone, and its number was given to another program.
-            if p.pid not in found and p.pid != pid and not (p.started and parent.started and p.started < parent.started):
+            if p.pid not in found and p.pid != pid and p.pid not in others and not (p.started and parent.started and p.started < parent.started):
                 found.add(p.pid)
                 todo.append(p.pid)
     return found
+
+
+def families(roots, processes):
+    """{room: pids} from {room: pid of its session}: the session and all it started. A program counts only once, for the session closest to it;
+    one that serves several rooms cannot be shared out: those rooms get None."""
+    pids, out = list(roots.values()), {}
+    for room, root in roots.items():
+        others = [p for p in pids if p != root]
+        out[room] = None if pids.count(root) > 1 or root not in processes else {root} | descendants(root, processes, others)
+    return out
 
 
 class Watch:
@@ -140,7 +156,8 @@ if WINDOWS:
             if e.pid:  # 0: the idle time of the processor, not a program
                 name = ctypes.wstring_at(e.name.buffer, e.name.length // 2) if e.name.buffer else ""
                 start = _since_1970(e.created)
-                found[e.pid] = Process(e.pid, e.parent, name, lambda k=(e.pid, start): _command(*k), (e.user + e.kernel) / 1e7, start)
+                found[e.pid] = Process(e.pid, e.parent, name, lambda k=(e.pid, start): _command(*k), (e.user + e.kernel) / 1e7, start,
+                                       max(0, e.private))
             if not e.next:
                 break
             offset += e.next
@@ -177,7 +194,7 @@ if WINDOWS:
 # --- Linux -------------------------------------------------------------------------------------------------------------
 
 elif not MAC:
-    _TICKS = os.sysconf("SC_CLK_TCK")
+    _TICKS, _PAGE = os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE")
     _boot = None
 
     def _boot_time():
@@ -218,8 +235,17 @@ elif not MAC:
                 command = command()
                 whole = os.path.basename(command.split(" ")[0])
                 name = whole if whole.startswith(name) else name
-            found[pid] = Process(pid, int(f[1]), name, command, (int(f[11]) + int(f[12])) / _TICKS, _boot_time() + int(f[19]) / _TICKS)
+            found[pid] = Process(pid, int(f[1]), name, command, (int(f[11]) + int(f[12])) / _TICKS,
+                                 _boot_time() + int(f[19]) / _TICKS, lambda pid=pid, all=int(f[21]): _own_memory(pid, all * _PAGE))
         return found
+
+    def _own_memory(pid, resident):
+        """What several programs share is divided between them; the resident memory would count it once each."""
+        try:
+            with open(f"/proc/{pid}/smaps_rollup") as f:
+                return next(1024 * int(line.split()[1]) for line in f if line.startswith("Pss:"))
+        except (OSError, StopIteration):  # gone, someone else's, or an old Linux
+            return max(0, resident)
 
     def alive(pid):
         """This program still runs."""
@@ -249,28 +275,28 @@ def _ps_date(text):
 
 
 def _ps_list(text):
-    """What `ps -axo pid=,ppid=,time=,lstart=,command=` prints -> {pid: Process}."""
+    """What `ps -axo pid=,ppid=,rss=,time=,lstart=,command=` prints -> {pid: Process}."""
     found = {}
     for line in text.splitlines():
-        m = re.match(r"\s*(\d+)\s+(\d+)\s+(?:(\d+)-)?([\d:.]+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s*(.*)", line)
+        m = re.match(r"\s*(\d+)\s+(\d+)\s+(\d+)\s+(?:(\d+)-)?([\d:.]+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s*(.*)", line)
         if not m:
             continue
         cpu = 0.0
-        for part in m.group(4).split(":"):  # "12:34.56" or "1:02:03"
+        for part in m.group(5).split(":"):  # "12:34.56" or "1:02:03"
             cpu = cpu * 60 + float(part or 0)
-        command = m.group(6).strip()
+        command = m.group(7).strip()
         # A path may contain spaces: "/Applications/Some Browser.app/Contents/MacOS/Some Browser --flag".
         inside = re.search(r"/Contents/MacOS/([^/]+?)(?= -|$)", command)
         name = inside.group(1) if inside else os.path.basename(command.split(" ")[0])
-        found[int(m.group(1))] = Process(int(m.group(1)), int(m.group(2)), name, command, cpu + 86400 * int(m.group(3) or 0),
-                                         _ps_date(m.group(5)))
+        found[int(m.group(1))] = Process(int(m.group(1)), int(m.group(2)), name, command, cpu + 86400 * int(m.group(4) or 0),
+                                         _ps_date(m.group(6)), 1024 * int(m.group(3)))
     return found
 
 
 if MAC:
     def snapshot():
         """{pid: Process} of everything that runs."""
-        return _ps_list(_ps("-axo", "pid=,ppid=,time=,lstart=,command="))
+        return _ps_list(_ps("-axo", "pid=,ppid=,rss=,time=,lstart=,command="))
 
     def alive(pid):
         """This program still runs."""

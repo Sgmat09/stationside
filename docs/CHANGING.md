@@ -22,6 +22,7 @@ web/                 the page: plain scripts, loaded in the order of index.html
   genres.js          the scene of each kind of work   machines.js   the engine room
   ambiances.js       rest, night, rush, heat          moments.js    tasks done or failed, memory full, you leaving and coming back
   alerte.js          yellow and red alerts            drones.js     messages sent to several
+  gourmande.js       the session that uses the most   guide.js, guide.css   the guide of the animations
   dehors.js          space around the station         exemple.js    the made-up sessions of the demo
   sounds.js          sounds                           options.js, options.css   the options panel
   studio.css         the look of labels and panels
@@ -68,6 +69,9 @@ the console of the browser: the scenes are then put aside. Its colour goes in `T
 an example in `GENRES_EXEMPLE` (exemple.js), and its line in `docs/PROTOCOL.md`. Then translate
 that name and the sentence of the example in each `web/lang/*.json`. Try it with `?genre=<french name>`.
 
+**A new animation** also deserves its line in the guide: `LISTE` in guide.js (title, what it stands for, switches of the demo, room shown). A little story of its own goes in
+`DEMONSTRATIONS` (exemple.js) and is asked with `montre=<name>`; `vitrine=<room>` shows that room alone.
+
 **Another source of sessions** (another AI tool that keeps files on the disk): `engine/sources/<name>.py` (letters, digits and _ only), then `"sources": {"<name>": true}`.
 
 ```python
@@ -79,12 +83,12 @@ class Source:
                      agents=[], tasks=[], messages=[])]
 ```
 
-What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` and `aliases` (other names used in messages). In `tasks`, `progress` is a
+What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` (its program: what the room uses of the computer comes from it) and `aliases` (other names used in messages). In `tasks`, `progress` is a
 number from 0 to 1 or None, and `end` seconds or None; the easiest is to build a report and pass it through `reports.clean`. An error only puts this source
 aside and is told in the window; `STATIONSIDE_DEBUG=1` shows it in full.
 
 **A language**: copy `web/lang/fr.json` and `engine/lang/fr.json` under the new code, translate the values, keep `{0}`. It then appears in the options. A key you
-remove is shown in English; the tests list every missing one. BUSY, MEMORY, PROCESSOR, GRAPHICS CARD, YELLOW ALERT and RED ALERT are
+remove is shown in English; the tests list every missing one. BUSY, MEMORY, PROCESSOR, GRAPHICS CARD, DISKS, NETWORK, MB/S, YELLOW ALERT and RED ALERT are
 built in 3D from the signs of `SIGNES` (machines.js: A to Z, digits); with other letters they stay in English until you add their signs.
 
 **Another page**: the state is enough (`docs/PROTOCOL.md`, part 2). `python studio.py --serve` prints an address; write your own `web/index.html`.

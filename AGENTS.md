@@ -39,6 +39,7 @@ python /path/to/report.py --id my-session --state idle
   and nothing after.
 - For a command longer than ten minutes, during which you cannot report: `python /path/to/examples/follow.py --id my-session --title "…" -- <command>` runs it, shows its
   progress in your room and keeps the room awake.
+- `--pid <number of your main program>` (optional) lets the window show what you use of the computer, and close your room when that program ends.
 - Keep one id for the whole session, and a new `--task` id for each new task. At least one report every ten minutes while you work; after that the room looks idle.
 - In PowerShell, give JSON on the standard input (`--json -`): quotes given in the command are lost.
 - Never put a secret in a report: it is shown on screen. A failed report must never stop your real work.

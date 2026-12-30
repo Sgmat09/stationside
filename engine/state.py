@@ -181,6 +181,8 @@ class Engine:
                 cores = sum(self.watch.cores(p) or 0 for p in processes.descendants(s['pid'], self.processes) - {s['pid']})
                 busy[i] = (cores, self.busy.get(i, (0, 0))[1] + 1 if cores >= BUSY else 0)
         self.busy = busy
+        roots = {i: s['pid'] for i, s in sessions.items() if s.get('pid') and s['state'] != 'closed'}
+        self.machine.shares.programs(processes.families(roots, self.processes), self.processes, self.watch.cores, os.cpu_count() or 1, self.machine.total_memory())
         if self.window:
             self.machine.ignore = set(self.window.pids())
 
@@ -220,7 +222,7 @@ class Engine:
         waiting = sum(r['state'] == 'waiting' for r in rooms.values())
         self.tasks.forget(now)
         self.archives = {i: a for i, a in self.archives.items() if now - a['date'] <= KEPT_DAYS * 86400}
-        pc = self.attempt('computer', lambda: self.machine.state(now, active)) or dict(cpu=0, gpu=None, memory=0, level='normal', night=False, present=True, playing=False)
+        pc = self.attempt('computer', lambda: self.machine.state(now, active)) or dict(cpu=0, gpu=None, memory=0, disks=[], network=None, level='normal', night=False, present=True, playing=False)
         playing = pc.pop('playing', False)
         r = self.attempt('computer', lambda: self.machine.returned(now))
         back = None
@@ -229,7 +231,7 @@ class Engine:
             back = dict(id='%x' % int(r['since']), absence=duration(r['until'] - r['since']), done=sum(ok), failed=len(ok) - sum(ok), waiting=waiting)
         return dict(now=now, clock=time.strftime('%H:%M', time.localtime(now)), playing=playing,
                     settings=self.public_settings(),
-                    pc=dict(pc, back=back, **self.reserve.state(now)), rooms=[rooms[i] for i in self.in_order(lit)],
+                    pc=dict(pc, heaviest=self.machine.shares.heaviest(lit), back=back, **self.reserve.state(now)), rooms=[rooms[i] for i in self.in_order(lit)],
                     sleeping=[dict(id=i, name=rooms[i]['name'], since=rooms[i]['since']) for i in sorted(rooms, key=lambda i: -since[i]) if i not in lit],
                     done=self.done(now), messages=self.messages(now, sessions), hidden=0, notice=self.notice())
 
@@ -256,7 +258,7 @@ class Engine:
         if state == 'running' and not activity:
             activity = t('Waits for a program')
         return dict(id=i, name=x['name'], state=state, kind=kind, since=duration(now - (x.get('since') or now)), activity=activity, question=x.get('question', ''), no_dev=False,
-                    agents=[dict(id=a['id'], name=a['name'], activity=a['activity']) for a in x.get('agents', [])] if state != 'idle' else [], tasks=tasks)
+                    agents=[dict(id=a['id'], name=a['name'], activity=a['activity']) for a in x.get('agents', [])] if state != 'idle' else [], tasks=tasks, uses=self.machine.shares.uses(i))
 
     def task(self, now, x, y, cores):
         m = self.tasks.follow(x['id'], y, y['updated'], now)

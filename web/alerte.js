@@ -9,7 +9,7 @@
 const ALERTE = (() => {
   const TAU = Math.PI*2, ABS = Math.abs;
   const TIENT = 10, ENCORE = 180, NOMS = ['', T('Yellow alert'), T('Red alert')], C = [0, 0xffc21f, 0xff2b1c], CLAIR = [0, 0xffe27a, 0xff6a55];   // seconds before stepping down; seconds before calling the crew again
-  let voulu = 0, baisse = 0, phase = 0, appel = -1e9, appelFin = -1, dite = 0, crie = false, dit = [-1e9, -1e9, -1e9], souffle = 0, rampes = [], lettres = [], montre = -1; const appeles = new Set();
+  let voulu = 0, baisse = 0, phase = 0, appel = -1e9, appelFin = -1, dite = 0, crie = false, dit = [-1e9, -1e9, -1e9], souffle = 0, rampes = [], lettres = [], montre = -1, sol = 0, solN = 0, solT = 0; const appeles = new Set();
   const humains = f => Object.values(devs).filter(d => d.vue && !d.part && !d.arrive && !d.scene && !d.cours && !d.courses.length && f(d));
 
   // An idle dev runs to the desk, works there a while, then goes back to the break
@@ -45,8 +45,15 @@ const ALERTE = (() => {
   function dessineRampes(k, c, clair, t) {
     for (const r of rampes) { const u = 1-ABS(r.x-PLAN.L/2)/(PLAN.L/2+3), w = Math.pow(.5+.5*Math.cos((phase-u*1.6)*TAU), 3), e = k*(.30+.95*w); V.boite(ID, r.x, r.y, r.z, r.l*mel(.2, 1, k), .075, .035, .012, w > .55 ? clair : c, { e }); if (w > .35) halo([r.x, r.y+.04, r.z+.1], .95, c, .42*k*w); }
   }
-  function dessineSol(n, k, c) { // the name of the alert, lit on the corridor floor
-    const e = k*(.55+.55*ALERTE.bat), mots = n === 2 ? MACHINES.dessinable(T('RED ALERT'), 'RED ALERT') : MACHINES.dessinable(T('YELLOW ALERT'), 'YELLOW ALERT'), z = PLAN.zc-.50, q = doux(0, 1, k);
+  // The name of the alert lights up on the corridor floor, stays a few seconds, then the plate closes; the lights stay
+  const SOL_S = 6;
+  function pasSol(dt) {
+    if (voulu && voulu !== solN) { sol = Math.max(0, sol-dt/.5); if (!sol) { solN = voulu; solT = SOL_S; } }
+    else if (voulu && solT > 0) { sol = Math.min(1, sol+dt/1.2); if (sol === 1) solT -= dt; } else sol = Math.max(0, sol-dt/1.2);
+    if (!voulu && !sol) solN = 0;
+  }
+  function dessineSol(n, k, c) {
+    const e = doux(.45, 1, k)*(.55+.55*ALERTE.bat), mots = n === 2 ? MACHINES.dessinable(T('RED ALERT'), 'RED ALERT') : MACHINES.dessinable(T('YELLOW ALERT'), 'YELLOW ALERT'), z = PLAN.zc-.50, q = doux(0, 1, k);
     for (const x of lettres) { V.boite(ID, x, .012, z, 10.4*q, .012, 1.0, .005, 0x120d12); if (k < .5) continue; MACHINES.ecrit(V, RX(TR(ID, x, .030, z), -Math.PI/2), mots, .155, c, e, .150, 7.4);   // the plate opens, then the word lights up
       for (const a of [-1, 1]) for (let i = 0; i < 3; i++) { const v = Math.pow(.5+.5*Math.cos((phase*2-i/3)*TAU), 2); V.boite(ID, x+a*(4.12+i*.36), .026, z, .20, .014, .75, .005, c, { e: k*(.25+.9*v) }); } }
   }
@@ -66,11 +73,11 @@ const ALERTE = (() => {
     pas(dt) {
       const r = etat.pc.regime, v = r === 'fond' ? 2 : r === 'charge' ? 1 : 0; if (v < voulu) { if ((baisse += dt) > TIENT) { const a = voulu; voulu = v; baisse = 0; change(a, v); affiche(v); } } else baisse = 0;   // a passing dip does not lift the alert
       module.rouge = borne(module.rouge+(voulu === 2 ? dt/.9 : -dt/2.5), 0, 1); module.jaune = borne(module.jaune+(voulu === 1 ? dt/1.4 : -dt/2.5), 0, 1);
-      phase = (phase+dt/(voulu === 2 ? 2 : 3.2)) % 1; module.bat = .5-.5*Math.cos(phase*TAU); pasSouffle(); appelle();
+      phase = (phase+dt/(voulu === 2 ? 2 : 3.2)) % 1; module.bat = .5-.5*Math.cos(phase*TAU); pasSouffle(); appelle(); pasSol(dt);
     },
     arret() { affiche(0); for (const k in devs) if (devs[k].ouf) lache(devs[k]); },   // set aside in the middle of an alert: nothing of it stays on screen
     dessine(t) {
-      const { rouge: R, jaune: J } = module, k = Math.max(R, J); if (k < .01) return; const n = R >= J ? 2 : 1, c = C[n], clair = CLAIR[n]; dessineRampes(k, c, clair, t); dessineSol(n, k, c);
+      const { rouge: R, jaune: J } = module, k = Math.max(R, J); if (k < .01) return; const n = R >= J ? 2 : 1, c = C[n], clair = CLAIR[n]; dessineRampes(k, c, clair, t); if (sol > .01) dessineSol(solN, sol, C[solN]);
       const q = Math.max(2, Math.round(PLAN.L/(n === 2 ? 5 : 8))); for (let i = 0; i < q; i++) { const x = PLAN.L*(i+.5)/q, a = phase*TAU+i*1.9; lumiere(x+Math.sin(a)*1.5, PLAN.zc+Math.cos(a)*.7, 2.6, c, (n === 2 ? 1.15 : .55)*k*(.55+.45*module.bat)); }
     }
   };

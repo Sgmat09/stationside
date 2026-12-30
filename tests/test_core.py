@@ -228,6 +228,17 @@ class State(Base):
         e.load_sources()
         self.assertIn('my-tool', e.read()['notice'])
 
+    def test_what_a_session_uses(self):
+        self.report('here', name='Here', pid=os.getpid())
+        self.report('unknown', name='Unknown')
+        e, now = self.engine(), time.time()
+        e.machine.total_memory = lambda: 16 << 30
+        e.read(now - 20)
+        time.sleep(.3)
+        rooms = {r['id']: r['uses'] for r in e.read(now)['rooms']}
+        self.assertIsNone(rooms['unknown'])
+        self.assertTrue(0 <= rooms['here']['cpu'] <= 100 and 0 <= rooms['here']['memory'] <= 100, rooms)
+
     def test_an_end_that_moves(self):
         e, now = self.engine(), time.time()
         task = dict(id='t', end=now + 600)
@@ -418,6 +429,7 @@ class Web(Base):
     def test_page_and_state(self):
         self.assertEqual(self.ask('')[0], 200)
         self.assertEqual(self.ask('words.js')[0], 200)
+        self.assertEqual(self.ask('index.html?exemple=1&vitrine=*')[0], 200)  # the demonstration of the guide
         code, body = self.ask('state')
         self.assertEqual((code, json.loads(body)['can_compact']), (200, False))
 

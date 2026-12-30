@@ -46,6 +46,13 @@ class Texts(unittest.TestCase):
             self.assertEqual((sorted(used - set(d)), sorted(left)), ([], []), f)
             self.same_values(d)
 
+    def test_guide(self):
+        """Each little story asked by the guide exists in the demo."""
+        asked = set(re.findall(r'montre=(\w+)', read('web', 'guide.js')))
+        told = read('web', 'exemple.js').split('const DEMONSTRATIONS = {')[1].split('};')[0]
+        self.assertGreater(len(asked), 4)
+        self.assertEqual([s for s in asked if not re.search(rf'\b{s}:', told)], [])
+
     def test_engine(self):
         used = engine_texts()
         for f in glob.glob(os.path.join(ROOT, 'engine', 'lang', '*.json')):

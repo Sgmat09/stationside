@@ -1,4 +1,4 @@
-// The engine room (#machines): reactor, fans, gauges, memory crates and robot mechanics, at the pace of the PC.
+// The engine room (#machines): reactor, fans, gauges, memory crates, disks, network and robot mechanics, at the pace of the PC.
 // Read before studio.js: nothing is called at load time,
 // everything happens in the module's functions (frame of a room, D: fixed scenery, V: what moves, as in salles.js).
 //
@@ -6,7 +6,7 @@
 //   MACHINES.pile         { x, z, l, p, haut, plafond }: centre on the floor of the stack of crates, its width, its depth, its current height and that of the
 //                         gantry. The stack follows PC.mem by itself (24 crates at 96 %): nothing to stack yourself.
 //   MACHINES.retenir      three places { x, z, r } at the foot of the stack, facing it, for those who hold it back.
-//   MACHINES.reacteur     { x, y, z, r }: the heart of the reactor.   MACHINES.jauges: [processor, graphics card, memory], places { x, z, r } behind each.
+//   MACHINES.reacteur     { x, y, z, r }: the heart of the reactor.   MACHINES.jauges: [processor, graphics card, memory, network], places { x, z, r } behind each.
 //   MACHINES.mecanos      the four mechanics (ordinary robots of persos; id '#mecano'), living their life as long as nobody takes them.
 //   MACHINES.occupe(n, scene)  lends the n mechanics closest to the stack: scene(p, i) returns a generator (yield* aller(p, …)). Returns the list of
 //                         those taken. Once the scene is over, each goes back to its life: nothing to put back.
@@ -21,15 +21,16 @@ const MACHINES = { pile: { x: 0, z: 0, l: 1.1, p: .96, haut: 0, plafond: 3.3 }, 
 function* descend(p, scene) { if (p.siege) { yield* lever(p); p.assis = 0; } yield* scene; }   // sitting or on its charger: gets off it first
 let vieMeca, ficheMachines;                          // the life of a mechanic and the panel of the room, called by studio.js
 { // the rest is not seen by the other files
-// ───────────────────────── Plan of the room (frame of the room: x from 0 to 12, z from 0 to 5.2) ─────────────────────────
+// ───────────────────────── Plan of the room (frame of the room: x from 0 to 15,4, z from 0 to 5.2) ─────────────────────────
 const MA = {
   coeur: [6, 2.35], ventilos: [[2.95, 1.02], [8.52, 1.02]], cadrans: [2.95, 8.55, 10.45], zc: 4.56, trappe: 10.06, pile: 11.10, zp: 2.6, montees: [1.45, 6.92, 7.30, 11.45], etabli: [.48, 3.95], siege: [7.12, 4.55],
-  id: [0x4b8be0, 0x9a78e6, 0x2fb7a3], couches: [0x4b8be0, 0x4b8be0, 0x2fb7a3, 0xe5b53a, 0xe88a35, 0xd9483e], kc: 1.15, hc: .4485, max: 24
+  id: [0x4b8be0, 0x9a78e6, 0x2fb7a3], couches: [0x4b8be0, 0x4b8be0, 0x2fb7a3, 0xe5b53a, 0xe88a35, 0xd9483e], kc: 1.15, hc: .4485, max: 24,
+  baie: [13.72, 1.0], borne: 12.98, tubes: [14.55, 4.36], idD: 0xe88a35, idR: 0xd9609a, recu: 0x46b8ff, envoi: 0xffa24a
 };
 // Alphabet of 3 cells by 5, one row per digit (4 = left cell, 2 = middle, 1 = right); each sign becomes a few bars
 const SIGNES = (() => {
   const G = { A: 25755, B: 65656, C: 74447, D: 65556, E: 74647, '\u00c9': 74647, F: 74644, G: 74557, H: 55755, I: 72227, J: 11157, K: 55655, L: 44447, M: 57755, N: 65555, O: 75557, P: 65644, Q: 75571, R: 65655, S: 74717, T: 72222, U: 55557, V: 55552, W: 55775, X: 55255, Y: 55222, Z: 71247,
-    0: 75557, 1: 26227, 2: 71747, 3: 71717, 4: 55711, 5: 74717, 6: 74757, 7: 71111, 8: 75757, 9: 75717, '%': 51245, "'": 22000, '-': '00700', '.': '00002', '/': 11244, ' ': '00000' }, S = {};
+    0: 75557, 1: 26227, 2: 71747, 3: 71717, 4: 55711, 5: 74717, 6: 74757, 7: 71111, 8: 75757, 9: 75717, '%': 51245, "'": 22000, '-': '00700', '.': '00002', ',': '00024', ':': '02020', '/': 11244, '\u2193': 22272, '\u2191': 27222, ' ': '00000' }, S = {};
   for (const c in G) { const R = [...String(G[c])].map(Number), plein = (x, y) => x >= 0 && x < 3 && y >= 0 && y < 5 && !!(R[y] & (4 >> x)), vu = new Set(), L = [];
     for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) { if (!plein(x, y) || vu.has(y*3+x)) continue; let a = x, b = x, h = y, k = y; while (plein(a-1, y)) a--; while (plein(b+1, y)) b++; while (plein(x, h-1)) h--; while (plein(x, k+1)) k++; if (b-a >= k-h) { h = k = y; } else a = b = x; for (let j = h; j <= k; j++) for (let i = a; i <= b; i++) vu.add(j*3+i); L.push([(a+b+1)/2-1.5, 2.5-(h+k+1)/2, b-a+1, k-h+1]); }
     if (c === '\u00c9') L.push([.35, 3.7, 1.7, .8]); S[c] = L; }
@@ -59,11 +60,11 @@ function picto(d, m, quoi, k, hex, e) { // 0: chip · 1: graphics card · 2: mem
 }
 
 // ───────────────────────── The fixed scenery ─────────────────────────
-let postesM = null, tiretsM = [], vannesM = [], cadransM = [], ventM = [], matM = null;       // recomputed at each batis()
+let postesM = null, tiretsM = [], vannesM = [], cadransM = [], ventM = [], matM = null, disquesM = [], borneM = null;       // recomputed at each batis()
 const teintesArc = [];
 function tuyaux(d, M, plus, hex, e) { // the same piping, cold in the scenery, then red on top when the station heats up
   const E = e === undefined ? null : e, tube = (a, b, r) => { d.membre(M, a, b, r+plus, hex); if (E !== null) d.s.d[(d.s.n-1)*PAS+19] = E; };
-  tube([.35, .50, .24], [11.7, .50, .24], .10); tube([.35, .78, .22], [11.7, .78, .22], .075); for (const a of [-.45, .45]) tube([6+a, .36, 1.35], [6+a, .50, .24], .12);
+  tube([.35, .50, .24], [15.1, .50, .24], .10); tube([.35, .78, .22], [15.1, .78, .22], .075); for (const a of [-.45, .45]) tube([6+a, .36, 1.35], [6+a, .50, .24], .12);
   for (const x of MA.montees) { tube([x, .50, .24], [x, 1.68, .20], .115); tube([x, 1.68, .20], [x, 1.68, -.42], .115); tube([x, 1.68, -.42], [x, .12, -1.60], .115); }
 }
 function batisMachines(s) {
@@ -93,7 +94,7 @@ function batisMachines(s) {
   B(9.52, .30, z+.105, .11, 2.86, .05, .02, 0x141b26); for (const [f, c] of [[.25, blanc], [.5, blanc], [.75, 0xffc02e], [.9, 0xff5418]]) B(9.46, .32+f*2.8, z+.12, .27, .03, .05, .008, c, { e: .7 });
   Object.assign(MACHINES.pile, { x: s.x+xp, z: s.z+z }); MACHINES.retenir = [w(10.86, 3.44, Math.PI), w(11.42, 3.44, Math.PI), w(10.32, 3.40, Math.atan2(.76, -.80))];
   // piping: along the back wall, then over it, towards the rooms
-  tuyaux(D, M, 0, 0x7d8da1); for (const x of MA.montees) { D.cyl(M, x, .92, .22, .15, .09, .02, 0xe0954a); D.cyl(M, x, 1.36, .21, .15, .09, .02, 0x55677d); } for (let x = .9; x < 11.6; x += 1.52) B(x, .40, .20, .07, .52, .22, .02, 0x46546a);
+  tuyaux(D, M, 0, 0x7d8da1); for (const x of MA.montees) { D.cyl(M, x, .92, .22, .15, .09, .02, 0xe0954a); D.cyl(M, x, 1.36, .21, .15, .09, .02, 0x55677d); } for (let x = .9; x < 15; x += 1.52) B(x, .40, .20, .07, .52, .22, .02, 0x46546a);
   // two valves at the foot of the reactor
   vannesM = [-.98, 1.28].map(a => { const m = RY(C, a); D.membre(m, [0, .45, 1.05], [0, .84, 1.30], .055, 0x7d8da1); D.membre(m, [0, .84, 1.30], [0, .84, 1.42], .04, 0x8fa0b2); return { m: TR(m, 0, .84, 1.46), a: 0 }; });
   // the workshop: bench, vice, cans; the pads where one recharges; two tanks
@@ -103,10 +104,21 @@ function batisMachines(s) {
   for (const [x, c] of [[10.42, 0xc9d3de], [11.12, 0x8fb4d8]]) { D.cyl(M, x, 0, .82, .30, 1.22, .10, c); D.cyl(M, x, .30, .82, .31, .07, .02, 0x4b8be0); D.cyl(M, x, 1.22, .82, .12, .10, .03, 0x55677d); D.membre(M, [x, 1.28, .82], [x, 1.28, .30], .04, 0x8fa0b2); } bloc(s, 10.1, .3, 11.45, 1.15);
   const [sx, sz] = MA.siege; caisseEn(D, RY(TR(M, sx, 0, sz), .15), 0x8a9bb0, 1.12); B(sx-.52, 0, sz+.12, .34, .22, .24, .04, 0xd9574e, { ry: .3 }); B(sx-.52, .22, sz+.12, .35, .03, .25, .01, 0xeef1f4, { ry: .3 }); bloc(s, sx-.25, sz-.22, sx+.25, sz+.22, .15);
   for (const [x, c] of [[4.62, 0xd9574e], [4.92, 0xd9574e]]) { D.cyl(M, x, 0, 4.78, .10, .46, .04, c); D.cyl(M, x, .46, 4.78, .04, .07, .01, 0x2b3747); D.membre(M, [x, .50, 4.78], [x+.10, .36, 4.88], .015, 0x2b3747); }
-  gyros = [[.36, 1.52, .02], [6.95, 1.52, .02], [11.72, 1.52, .02], [11.80, 3.30, z]].map(([x, y, a]) => { D.cyl(M, x, y, a, .11, .06, .015, 0x2b3747); return pt(M, x, y+.12, a); });
+  // the disks: a rack against the wall, a spinning platter for each (four at most, smaller when there are many)
+  { const [bx, bz] = MA.baie, L = PLAN.baie.length ? PLAN.baie : [''], pas = Math.min(1.44, 3.04/L.length), k = Math.min(1, pas/1.36), l = pas*L.length; B(bx, 0, bz-.42, l-.1, .34, .62, .05, 0x3d4a5b); B(bx, .34, bz-.50, l-.3, .90, .30, .05, 0x55677d);
+    const anciens = disquesM; disquesM = L.map((nom, i) => { const av = anciens.find(q => q.nom === nom), du = etat && etat.pc.disques.find(d => d.nom === nom);   // rebuilt on the way, the rack does not start again from zero
+      const m = penche(M, bx+(i-(L.length-1)/2)*pas, .22+.90*k, bz, .10, .50).map((v, j) => j < 9 ? v*k : v), p = TR(m, 0, .14, 0), lettres = nom.replace(/ /g, ''); D.boite(m, 0, -.98, -.16, 1.30, 1.96, .16, .13, MA.idD, F); D.boite(m, 0, -.93, -.08, 1.20, 1.86, .13, .11, 0x2b3747, F); rondA(D, p, .040, .52, .05, .015, 0x55677d); rondA(D, p, .052, .48, .05, .01, 0x0e151f);
+      ecrit(D, TR(m, 0, .80, .075), lettres, Math.min(.042, .30/Math.max(2, lettres.length)), blanc, .75); D.cyl(TR(m, .47, -.40, .06), 0, 0, 0, .075, .05, .015, 0x8fa0b2, { rx: Math.PI/2 }); return { m, p, nom, n: -2, mots: '', v: av ? av.v : du ? du.part/100 : 0, a: av ? av.a : i*2, b: av ? av.b : i }; });
+    ecrit(D, auSolM(12.75, 2.05), dessinable(T('DISKS'), 'DISKS'), .040, blanc, .30, .066); bloc(s, bx-l/2, .3, bx+l/2, 1.62, .15); }
+  // the network: a screen at the edge, like the gauges, and two tubes where packets travel: what comes in goes down, what goes out goes up
+  { const x = MA.borne, m = penche(M, x, .84, MA.zc, .10); B(x, 0, MA.zc-.02, .86, .55, .56, .06, 0x3d4a5b); D.boite(m, 0, -.75, -.16, 1.62, 1.50, .16, .14, MA.idR, F); D.boite(m, 0, -.70, -.08, 1.52, 1.40, .13, .13, 0x2b3747, F); D.boite(m, 0, -.60, .02, 1.34, .98, .05, .06, 0x0e151f, F); ecrit(D, TR(m, 0, .52, .075), dessinable(T('NETWORK'), 'NETWORK'), .046, blanc, .75); ecrit(D, TR(m, 0, -.45, .085), dessinable(T('MB/S'), 'MB/S'), .030, 0x8fa9c4, .7); for (const a of [-.42, 0, .42]) D.cyl(TR(m, a, .70, -.10), 0, 0, 0, .05, .06, .015, a ? 0xe0954a : 0xd9574e); bloc(s, x-.80, 3.86, x+.80, 5, .13);
+    const [tx, tz] = MA.tubes; B(tx, 0, tz, 1.12, .46, .62, .07, 0x3d4a5b); B(tx, .40, tz, 1.18, .08, .68, .03, MA.idR); B(tx, 1.68, tz, 1.12, .20, .56, .07, 0x55677d); B(tx, 1.86, tz, .60, .10, .36, .04, 0x3d4a5b); D.membre(M, [tx+.2, 1.9, tz], [tx+.2, 2.32, tz], .025, 0x8fa0b2);
+    for (const a of [-1, 1]) { const X = tx+a*.27; for (const y of [.48, 1.62]) D.cyl(M, X, y, tz, .21, .07, .02, 0x8b9bad); vitres.cyl(M, X, .52, tz, .17, 1.13, .02, 0xbfe6ff, { e: .10 }); ecrit(D, TR(M, X, .23, tz+.315), a < 0 ? '↓' : '↑', .046, a < 0 ? MA.recu : MA.envoi, .9); } D.membre(M, [x+.75, .10, tz-.1], [tx-.5, .10, tz-.1], .05, 0x2b3747); bloc(s, tx-.58, tz-.33, tx+.58, tz+.33, .13);
+    borneM = { m, tx, tz, f: borneM ? borneM.f : [0, 0], n: ['', ''] }; }
+  gyros = [[.36, 1.52, .02], [6.95, 1.52, .02], [11.72, 1.52, .02], [15.1, 1.52, .02], [11.80, 3.30, z]].map(([x, y, a]) => { D.cyl(M, x, y, a, .11, .06, .015, 0x2b3747); return pt(M, x, y+.12, a); });
   // where the mechanics go
   const [X, Z] = [cx, cz], tour = (a, r, o) => w(X+Math.sin(a)*r, Z+Math.cos(a)*r, a+Math.PI, o);
-  MACHINES.jauges = MA.cadrans.map(x => w(x, 3.44, 0)); postesM = { regle: MACHINES.jauges, vanne: [tour(-.98, 2.0, { vanne: 0 }), tour(1.28, 2.0, { vanne: 1 })], arrose: [tour(.10, 2.22), tour(-.44, 2.22)], astique: [tour(-1.42, 1.80), tour(.72, 1.80), w(2.85, 2.28, Math.PI), w(8.5, 2.28, Math.PI)], pile: [w(10.20, 3.42, 1.9)], etabli: [w(1.20, 3.95, -Math.PI/2)],
+  MACHINES.jauges = [...MA.cadrans, MA.borne].map(x => w(x, 3.44, 0)); postesM = { regle: MACHINES.jauges, vanne: [tour(-.98, 2.0, { vanne: 0 }), tour(1.28, 2.0, { vanne: 1 })], arrose: [tour(.10, 2.22), tour(-.44, 2.22)], astique: [tour(-1.42, 1.80), tour(.72, 1.80), w(2.85, 2.28, Math.PI), w(8.5, 2.28, Math.PI), w(MA.baie[0]-.5, 2.10, Math.PI)], pile: [w(10.20, 3.42, 1.9)], etabli: [w(1.20, 3.95, -Math.PI/2)],
     assis: [w(sx, sz, .30, { ax: s.x+sx-.05, az: s.z+sz-.55, haut: .13 })], dort: [0, 1, 2].map(i => w(.50+i*.56, .62, .35, { ax: s.x+.50+i*.56, az: s.z+1.05, haut: .05 })), veille: [tour(.30, 2.15), w(3.7, 3.35, 2.75), w(8.6, 3.35, 2.5), w(1.7, 2.9, -2.6)] };
 }
 let gyros = [];
@@ -233,19 +245,37 @@ function dessineCadrans() {
     ecrit(V, TR(m, 0, -.17, .085), q.mots, .05, melC(c, 0xffffff, .35), 1.05); const h = pt(m, 0, 0, .15); halo(h, .95, c, .13+.12*v); if (v > .86) halo(h, 1.3, 0xff5418, .16*(.6+.4*Math.sin(temps*3.2))); }
 }
 const F5 = { e: 1, tp: .75 };
+// The disks: the harder one works, the faster its platter spins and its arm runs; three lights blink, two and a half times per second at most
+function pasDebits(dt, net) {
+  const k = net ? 1 : 1-Math.exp(-dt*.9); for (const q of disquesM) { const d = etat.pc.disques.find(d => d.nom === q.nom); q.v += ((d ? d.part/100 : 0)-q.v)*k; q.a = (q.a+dt*(.25+6.5*q.v)*(1-.5*PC.nuit)) % 6.28318; q.b = (q.b+dt*(.3+7*q.v)) % 6.28318; }
+  const r = etat.pc.reseau; for (let i = 0; i < 2; i++) { const v = r ? i ? r.envoye : r.recu : 0; debit[i] += (v-debit[i])*k; if (borneM) borneM.f[i] = (borneM.f[i]+dt*(.10+.62*forceR(debit[i]))) % 1000; }
+}
+const debit = [0, 0], forceR = v => borne(Math.log10(1+v/2e4)/4, 0, 1);   // 20 kB/s hardly show, 1 MB/s is about halfway, 200 MB/s the full
+const moS = v => { const m = v/1e6; return m < 9.95 ? (1.5).toLocaleString(LANG.code).includes(',') ? m.toFixed(1).replace('.', ',') : m.toFixed(1) : String(Math.round(m)); };   // megabytes per second
+function dessineDisques(t) {
+  for (const q of disquesM) { const { m, p, v } = q, c = teinteCharge(v), vu = !!q.nom, n = vu ? Math.round(v*100) : -1; if (n !== q.n) { q.n = n; q.mots = vu ? n+'%' : '--'; }
+    rondA(V, p, .062, .46, .012, .004, melC(0x18222f, c, .20+.5*v), { e: .25+.6*v }); rondA(V, p, .078, .41, .020, .006, melC(0x9fb0c2, c, .15+.25*v)); for (let i = 0; i < 3; i++) { const a = RZ(p, q.a+i*2.0944); V.boite(a, 0, .15, .092, .055, .22, .008, .003, i ? 0x73849a : 0xf0e6d2); } rondA(V, p, .095, .115, .03, .008, 0x3d4a5b); rondA(V, p, .115, .06, .02, .006, MA.idD);
+    V.boite(RZ(TR(m, .47, -.40, .115), .86+.20*Math.sin(q.b)*(.25+.75*v)), 0, 0, 0, .06, .55, .03, .012, 0xe3e8ed); for (let i = 0; i < 3; i++) { const on = v > .015 && empreinteN(Math.floor(t*2.5)*3+i+q.p[9]) < .15+.8*v; V.boite(m, -.50+i*.12, .60, .07, .07, .035, .02, .006, on ? 0x6cf09a : 0x2f4a3f, { e: on ? 1 : .15 }); }
+    ecrit(V, TR(m, 0, -.68, .075), q.mots, .05, vu ? melC(c, 0xffffff, .35) : 0x55677d, vu ? 1.05 : .5); if (vu) { const h = pt(p, 0, 0, .15); halo(h, 1.0, c, .06+.20*v); if (v > .5) lumiere(h[0], h[2]+.6, 1.6, c, .5*(v-.3)); } }
+}
+function dessineReseau(t) {
+  const { m, tx, tz, f, n } = borneM, muet = !etat.pc.reseau; for (let i = 0; i < 2; i++) { const c = i ? MA.envoi : MA.recu, a = forceR(debit[i]), y = i ? -.15 : .19, mots = muet ? '--' : moS(debit[i]); ecrit(V, TR(m, -.50, y, .085), i ? '↑' : '↓', .044, c, muet ? .3 : .7+.5*a); ecrit(V, TR(m, .14, y, .085), mots, .050, muet ? 0x55677d : melC(c, 0xffffff, .45), muet ? .5 : 1.05);
+    const X = tx+(i ? .27 : -.27); for (let k = 0; k < 6; k++) { const w = f[i]+k/6, u = w-Math.floor(w), h = empreinteN(Math.floor(w)*6+k+i*50), g = doux(h*.9, h*.9+.10, a)*doux(0, .08, u)*(1-doux(.92, 1, u)); if (g < .05) continue; const Y = mel(.60, 1.56, i ? u : 1-u); V.boite(RY(TR(matM, X, Y, tz), t*1.2+k), 0, -.075*g, 0, .15*g, .15*g, .15*g, .03, c, { e: 1.1 }); halo(pt(matM, X, Y, tz), .42, c, .55*g); } if (a > .25) { const q = pt(matM, X, 1.05, tz); lumiere(q[0], q[2]+.4, 1.5, c, .5*a); } }
+  const s = Math.max(forceR(debit[0]), forceR(debit[1])), e = .35+.65*Math.max(0, Math.sin(t*(1.5+3*s))); V.boule(matM, tx+.2, 2.36, tz, .05, muet ? 0x55677d : 0xff8ac0, muet ? .2 : e); if (!muet) halo(pt(matM, tx+.2, 2.36, tz), .45, 0xff8ac0, .5*e*s);
+}
 function dessineAlerte(t) { if (alerteD < .02) return; gyros.forEach((p, i) => { V.c.met(TR(ID, p[0], p[1], p[2]), .085, .075, .085, .03, 0xff4a2a, .4+.7*alerteD); const a = t*4.4+i*1.6; for (const s of [0, Math.PI]) for (let k = 1; k < 4; k++) halo([p[0]+Math.sin(a+s)*k*.30, p[1]+.02, p[2]+Math.cos(a+s)*k*.30], .30+.16*k, 0xff4a2a, (.75-.16*k)*alerteD); lumiere(p[0]+Math.sin(a)*1.6, p[2]+Math.cos(a)*1.6, 2.1, 0xff4a2a, .85*alerteD); }); }
 
 // ───────────────────────── The module ─────────────────────────
 MODULES.push({
   nom: 'salle des machines',
   batis() { const s = salle('#machines'); if (s) batisMachines(s); },
-  recu(avant, apres, direct) { if (direct) { grue.n = -1; grue.sens = 0; grue.sort = 1; carteD[0] = apres.pc.carte === null ? 0 : 1; } if (direct || !MACHINES.mecanos.length || !persos.includes(MACHINES.mecanos[0])) { for (const p of MACHINES.mecanos) { const i = persos.indexOf(p); if (i >= 0) persos.splice(i, 1); } creeMecanos(); } },
+  recu(avant, apres, direct) { if (direct) { grue.n = -1; grue.sens = 0; grue.sort = 1; carteD[0] = apres.pc.carte === null ? 0 : 1; pasDebits(0, true); } if (direct || !MACHINES.mecanos.length || !persos.includes(MACHINES.mecanos[0])) { for (const p of MACHINES.mecanos) { const i = persos.indexOf(p); if (i >= 0) persos.splice(i, 1); } creeMecanos(); } },
   pas(dt) {
     if (!postesM) return; const cible = PC.nuit > .5 ? .05 : borne(Math.max(PC.proc, PC.carte), .08, 1); puis += (cible-puis)*(1-Math.exp(-dt*1.2)); phC = (phC+dt*(.42*(1-PC.nuit*.35)+.95*puis)) % 1000; bat = Math.min(1, cote(phC, .15)+.6*cote(phC, .45)); bat = bat*bat*(3-2*bat); phA = (phA+dt*(.35+2.6*puis)) % 6.28318; voileE = (voileE+dt*(.22+.85*puis)) % 1;
     carteD[0] += ((etat.pc.carte === null ? 0 : 1)-carteD[0])*(1-Math.exp(-dt*2)); for (let i = 0; i < 2; i++) { const v = i ? PC.carte*carteD[0] : PC.proc; vitV[i] += ((.25+10.2*Math.pow(v, 1.25))*(1-.5*PC.nuit)-vitV[i])*(1-Math.exp(-dt*1.1)); angV[i] = (angV[i]-vitV[i]*dt) % 6.28318; }
-    const vac = Math.max(MACHINES.tremble, .35*doux(.86, .95, PC.mem)); secoue += (vac-secoue)*(1-Math.exp(-dt*2)); alerteD += (Math.max(MACHINES.alerte, ALERTE.panne ? 0 : ALERTE.rouge)-alerteD)*(1-Math.exp(-dt*2.5)); pasGrue(dt); MACHINES.pile.haut = hautPile(grue.n);
+    const vac = Math.max(MACHINES.tremble, .35*doux(.86, .95, PC.mem)); secoue += (vac-secoue)*(1-Math.exp(-dt*2)); alerteD += (Math.max(MACHINES.alerte, ALERTE.panne ? 0 : ALERTE.rouge)-alerteD)*(1-Math.exp(-dt*2.5)); pasGrue(dt); pasDebits(dt); MACHINES.pile.haut = hautPile(grue.n);
     for (const p of MACHINES.mecanos) { if (p.pose === 'vanne' && p.v < .08) { const a = Math.sin(p.t*.9) > -.3 ? 4.2 : -2.2; p.tour = (p.tour || 0)+a*dt; let q = vannesM[0], m = 1e9; for (const v of vannesM) { const d = Math.hypot(v.m[9]-p.x, v.m[11]-p.z); if (d < m) { m = d; q = v; } } if (m < 1) q.a = -p.tour; } poseMeca(p, dt); }
-    if (reduit || !enVue([salle('#machines').cx, 1, salle('#machines').cz], 8)) return; const { x, y, z } = MACHINES.reacteur, f = PC.fond, c = PC.charge;
+    if (reduit || !enVue([salle('#machines').cx, 1, salle('#machines').cz], 9.7)) return; const { x, y, z } = MACHINES.reacteur, f = PC.fond, c = PC.charge;
     if (c > .1) for (let i = 0; i < 4; i++) { const a = .5+i*1.5708+.78; const nb = Math.floor((5*c+15*f)*dt+Math.random()); for (let j = 0; j < nb; j++) grains.met('vapeur', x+Math.sin(a)*.72, 3.34, z+Math.cos(a)*.72, Math.sin(a)*.25+(Math.random()-.5)*.3, (.8+.9*f)*(.7+.6*Math.random()), Math.cos(a)*.25+(Math.random()-.5)*.3, 0, .13+.12*f); } if (f > .4) { grains.flux('braise', x, 2.0, z+.7, 5*f, dt, 1.2); for (const [i, a] of [[0, -.98], [1, 1.28]]) if ((temps*.23+i*.5) % 1 < .35) grains.vers('vapeur', x+Math.sin(a)*1.3, .55, z+Math.cos(a)*1.3, Math.sin(a+.5)*1.5, .5, Math.cos(a+.5)*1.5, Math.random() < .55 ? 1 : 0, .3); }
     for (const p of MACHINES.mecanos) { if (p.v > .08) continue;
       if (p.pose === 'arrose' && p.mainG && Math.abs(p.incl) < .3) { const e = p.echelle, s = Math.sin(p.r), k = Math.cos(p.r), gx = p.mainG[0]*e, gz = (p.mainG[2]+.16)*e, X = p.x+p.ex+k*gx+s*gz, Z = p.z+p.ez-s*gx+k*gz, Y = p.mainG[1]*e+.02, b = .30*Math.sin(p.t*1.6), tx = x+(X-x)*.42+k*b-X, tz = z+(Z-z)*.42-s*b-Z, ty = 1.45+.25*Math.sin(p.t*1.1)-Y, d = .40;
@@ -253,8 +283,8 @@ MODULES.push({
       else if (p.pose === 'etabli' && p.mainD && Math.sin(p.t*1.3+p.n) > .1) grains.jet('etincelle', p.x-.62, .98, p.z, Math.random() < 28*dt ? 2 : 0, .62); }
   },
   dessine(t) {
-    if (!postesM || !matM) return; if (reduit || !enVue([salle('#machines').cx, 1, salle('#machines').cz], 8)) return; const c = teinteCoeur();
-    dessineReacteur(t, c); dessineVentilos(); dessineCadrans(); dessineGrue(t); dessineAlerte(t); for (const p of MACHINES.mecanos) if (p.vue && persos.includes(p)) habilleMeca(p);
+    if (!postesM || !matM) return; if (reduit || !enVue([salle('#machines').cx, 1, salle('#machines').cz], 9.7)) return; const c = teinteCoeur();
+    dessineReacteur(t, c); dessineVentilos(); dessineCadrans(); dessineGrue(t); dessineDisques(t); dessineReseau(t); dessineAlerte(t); for (const p of MACHINES.mecanos) if (p.vue && persos.includes(p)) habilleMeca(p);
     if (PC.chaud > .02) { const k = PC.chaud, h = melC(0x7d8da1, 0xd8431f, k); tuyaux(V, matM, .006, h, k*(.24+.08*Math.sin(t*1.7))); for (const x of MA.montees) { halo(pt(matM, x, 1.5, .3), .8, 0xff4a18, .36*k); halo(pt(matM, x, 1.0, -.9), .8, 0xff4a18, .30*k); } }
     for (let i = 0; i < 4; i++) { const x = MA.montees[i], u = (voileE*.5+i*.27) % 1, q = u < .4 ? pt(matM, x, mel(.55, 1.72, u/.4), .34) : u < .55 ? pt(matM, x, 1.76, mel(.3, -.42, (u-.4)/.15)) : pt(matM, x, mel(1.74, .2, (u-.55)/.45), mel(-.42, -1.6, (u-.55)/.45)); halo(q, .34, c, .75*Math.sin(Math.PI*u)); }
   }
@@ -265,11 +295,14 @@ const MOT_GENRE = { compile: T('Building'), essais: T('Automated tests'), simule
 ficheMachines = function () {
   const p = etat.pc, nb = navigator.hardwareConcurrency || 0, rang = v => v >= 85 ? 2 : v >= 55 ? 1 : 0, cs = n => { const c = Math.max(1, Math.round(n)); return c > 1 ? T`${c} cores` : T`${c} core`; };
   const [ton, titre, phrase] = { tranquille: ['repos', T('The PC is quiet'), T('Nothing heavy is running: the reactor is idling.')], normal: ['travail', T('Normal load'), T('There is plenty of power left for other things.')], charge: ['or', T('The PC is busy'), T('It is working hard, but some power is left.')], fond: ['alerte', T('The PC is flat out'), T('Almost all the power is taken: everything else may slow down.')] }[p.regime];
-  const M = [[T('Processor'), p.processeur, [T('It has room to spare'), T('Fairly busy'), T('Almost fully taken')]], [T('Graphics card'), p.carte, [T('Lightly used'), T('Well occupied'), T('Nearly all in use')]], [T('Memory'), p.memoire, [T('There is room left'), T('Well filled'), p.memoire >= 90 ? T('Almost full: close what you no longer need') : T('Filling up')]]];
-  let h = `<h2>${T('Engine room')}</h2><div class="st c-${ton}">${titre}</div><div class="geste">${phrase}</div>${pcPris ? `<div class="geste">${ech(phrasePC())}</div>` : ''}<div class="bloc">${M.map(([n, v, m]) => v === null ? `<div class="mes c-repos"><p>${n} <b>–</b></p><p class="pale">${T('No reading for now')}</p></div>` : `<div class="mes c-${['calcul', 'or', 'alerte'][rang(v)]}"><p>${n} <b>${T`${Math.round(v)}%`}</b></p>${jauge({ fraction: v/100 })}<p class="pale">${m[rang(v)]}</p></div>`).join('')}</div>`;
-  const L = etat.sessions.map(e => [e, e.travaux.reduce((n, t) => n+t.coeurs, 0)]).filter(q => q[1] >= .5).sort((a, b) => b[1]-a[1]), part = n => nb ? Math.min(100, Math.round(100*n/nb)) : 0; let somme = 0;
-  if (!L.length) return h+`<div class="bloc"><p>${T('No session is computing right now.')}</p></div>`; h += `<h3>${T('What each session takes')}</h3>`;
-  for (const [e, n] of L) { somme += n; const calc = e.travaux.filter(t => t.coeurs >= .5); h += `<div class="bloc va c-calcul" data-s="${ech(e.id)}"><div class="ti">${ech(e.nom)}</div><p>${T`${cs(n)} of the processor`}${nb ? ' · '+T`about ${part(n)}%` : ''}</p>${nb ? jauge({ fraction: Math.min(1, n/nb) }) : ''}${calc.map(t => `<p class="pale">${e.genre && MOT_GENRE[e.genre] && calc.length === 1 ? T`${MOT_GENRE[e.genre]}: ${ech(abrege(t.titre, 90))}` : ech(abrege(t.titre, 90))}${calc.length > 1 ? ', '+cs(t.coeurs) : ''}${t.fraction === null ? '' : ' · '+pct(t.fraction)}</p>`).join('')}</div>`; }
-  const reste = p.processeur === null || !nb ? 0 : Math.round(p.processeur-100*somme/nb); if (reste >= 5) h += `<div class="bloc"><p>${T`The rest, about ${reste}%: the system, your programs and the small jobs of the sessions.`}</p></div>`; return h;
+  const M = [[T('Processor'), p.processeur, [T('It has room to spare'), T('Fairly busy'), T('Almost fully taken')]], [T('Graphics card'), p.carte, [T('Lightly used'), T('Quite busy'), T('Nearly all in use')]], [T('Memory'), p.memoire, [T('There is room left'), T('Well filled'), p.memoire >= 90 ? T('Almost full: close what you no longer need') : T('Filling up')]]];
+  for (const d of p.disques) M.push([T`Disk ${ech(d.nom)}`, d.part, [T('It has little to do'), T('Fairly busy'), T('Busy almost all the time: reads and writes have to wait')]]);
+  const R = p.reseau, debits = `<div class="mes c-calcul"><p>${T('Network')} <b>${R ? T`${moS(R.recu+R.envoye)} MB/s` : '–'}</b></p><p class="pale">${R ? T`Receives ${moS(R.recu)} MB/s, sends ${moS(R.envoye)} MB/s` : T('No reading for now')}</p></div>`;
+  let h = `<h2>${T('Engine room')}</h2><div class="st c-${ton}">${titre}</div><div class="geste">${phrase}</div>${pcPris ? `<div class="geste">${ech(phrasePC())}</div>` : ''}<div class="bloc">${M.map(([n, v, m]) => v === null ? `<div class="mes c-repos"><p>${n} <b>–</b></p><p class="pale">${T('No reading for now')}</p></div>` : `<div class="mes c-${['calcul', 'or', 'alerte'][rang(v)]}"><p>${n} <b>${T`${Math.round(v)}%`}</b></p>${jauge({ fraction: v/100 })}<p class="pale">${m[rang(v)]}</p></div>`).join('')}${debits}</div>`;
+  const parts = e => { const n = e.travaux.reduce((n, t) => n+t.coeurs, 0); return e.prend || { processeur: nb ? Math.min(100, 100*n/nb) : 0, carte: 0, memoire: 0 }; }, plus = q => Math.max(q.processeur, q.carte, q.memoire);
+  const L = etat.sessions.map(e => [e, parts(e)]).filter(q => plus(q[1]) >= 2).sort((a, b) => plus(b[1])-plus(a[1])); let somme = 0;
+  if (!L.length) return h+`<div class="bloc"><p>${T('No session is using many resources right now.')}</p></div>`; h += `<h3>${T('What each session takes')}</h3>`;
+  for (const [e, q] of L) { somme += q.processeur; const calc = e.travaux.filter(t => t.coeurs >= .5), tete = e.id === p.gourmande; h += `<div class="bloc va c-${tete ? 'or' : 'calcul'}" data-s="${ech(e.id)}"><div class="ti">${ech(e.nom)}</div>${tete ? `<p class="r-attente">${T('Using the most right now')}</p>` : ''}<p>${[[T('Processor'), q.processeur], [T('graphics card'), q.carte], [T('memory'), q.memoire]].filter(([, v], i) => !i || v >= 1).map(([n, v]) => `${n} ${T`${Math.round(v)}%`}`).join(' · ')}</p>${jauge({ fraction: plus(q)/100 })}${calc.map(t => `<p class="pale">${e.genre && MOT_GENRE[e.genre] && calc.length === 1 ? T`${MOT_GENRE[e.genre]}: ${ech(abrege(t.titre, 90))}` : ech(abrege(t.titre, 90))}${calc.length > 1 ? ', '+cs(t.coeurs) : ''}${t.fraction === null ? '' : ' · '+pct(t.fraction)}</p>`).join('')}</div>`; }
+  const reste = p.processeur === null ? 0 : Math.round(p.processeur-somme); if (reste >= 5) h += `<div class="bloc"><p>${T`The rest, about ${reste}%: the system, your programs and the small jobs of the sessions.`}</p></div>`; return h;
 };
 }

@@ -12,6 +12,9 @@ votre bureau.
 - **La salle montre le travail** : une forge pour les compilations, un stand de tir pour les essais, une carte des étoiles pour les simulations, un
   plateau photo pour les images, une fusée pour un envoi.
 - **La station suit votre ordinateur** : calme au repos, nuit quand plus rien ne bouge depuis un moment, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
+  Processeur, carte graphique, mémoire, disques et réseau ont chacun leur machine dans la salle des machines.
+- **Qui prend le plus ?** Un éclair d'or et un chiffre désignent la session qui prend le plus de ressources.
+- **Un guide des animations** : bouton « Animations », en bas à droite. Chaque scène est jouée, avec ce qu'elle représente.
 - **Les messages voyagent** : un développeur en porte un dans une autre salle ; de petits drones portent celui envoyé à plusieurs.
 - **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
 - **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.
@@ -35,8 +38,8 @@ La fenêtre prend la langue de l'ordinateur ; elle se change dans les options.
 | Système | État |
 |---|---|
 | Windows 11 | essayé en entier ; sa première version y servait tous les jours |
-| Linux | moteur et essais passés sous Ubuntu 24.04 ; la fenêtre elle-même pas essayée sur un bureau Linux |
-| macOS | **écrit d'après la documentation, jamais essayé sur un Mac** : vos retours sont bienvenus |
+| Linux | moteur et essais passés sous Ubuntu 24.04 ; la part de la carte graphique prise par chaque session n'y est pas connue ; la fenêtre elle-même pas essayée sur un bureau Linux |
+| macOS | **écrit d'après la documentation, jamais essayé sur un Mac** : vos retours sont bienvenus. Les disques n'y sont pas lus, ni la part de la carte graphique prise par chaque session |
 
 ## Raccorder votre IA
 
@@ -60,7 +63,7 @@ recettes. Réglages : la roue dentée, ou [docs/SETTINGS.md](docs/SETTINGS.md).
 
 - les comptes rendus que vos sessions envoient, dans `~/.stationside` ;
 - si `claude_code` est allumé, les fichiers de session que Claude Code garde sur votre disque, en lecture seule, pour savoir ce que fait chacune ;
-- la charge du processeur, de la carte graphique et de la mémoire ; la liste des programmes en marche ;
+- la charge du processeur, de la carte graphique, de la mémoire, des disques et du réseau (combien, jamais quoi) ; la liste des programmes en marche et ce que chacun prend ;
 - depuis quand la souris et le clavier n'ont pas bougé, si l'écran est verrouillé et si un programme le remplit. Jamais ce qui est tapé ni affiché.
 
 ## Licence et origine
