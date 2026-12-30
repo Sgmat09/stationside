@@ -77,7 +77,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here
   pc: { cpu, gpu, memory,  // 0 to 100; gpu may be null
         level,             // "calm", "normal", "busy" (yellow alert), "full" (red alert)
-        night, present,    // nothing moved for a while; the human is there
+        night, present,    // no session at work and a calm computer for a while; the human is there
         back,              // null, or { id, absence: "2 h 10", done, failed, waiting } when the human returns
         reserved, until, slowed, next, schedule: [{ id, text }] },   // "I'm using the computer"; until, next: text or null
   rooms: [{ id, name, state, kind, since, activity, question, no_dev,

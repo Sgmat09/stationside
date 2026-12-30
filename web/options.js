@@ -23,44 +23,56 @@ const OPTIONS = (() => {
       { key: 'max_rooms', kind: 'range', label: T('Rooms at most'), min: 1, max: 12, step: 1, show: v => v }]],
     [T('Delays'), [
       { key: 'sleep_after_hours', kind: 'number', label: T('A quiet session falls asleep after (hours)'), min: 1, max: 720 },
-      { key: 'archive_days', kind: 'number', label: T('Finished tasks are kept (days)'), min: 1, max: 90 },
-      { key: 'away_after_minutes', kind: 'number', label: T('You are away after (minutes)'), min: 1, max: 1440 },
-      { key: 'night_after_minutes', kind: 'number', label: T('Night falls after (minutes)'), min: 1, max: 1440 }]],
+      { key: 'archive_days', kind: 'number', label: T('Finished tasks stay in the archives (days)'), min: 1, max: 90, help: T('Older ones are hidden, then erased after 90 days.') },
+      { key: 'away_after_minutes', kind: 'number', label: T('You are away after (minutes)'), min: 1, max: 1440, help: T('Without touching the mouse or the keyboard.') },
+      { key: 'night_after_minutes', kind: 'number', label: T('Night falls after (minutes)'), min: 1, max: 1440, help: T('When no session works and the computer is calm.') }]],
     [T('Sessions shown'), Object.keys(CONTRACT.settings.sources || {}).map(k => ({ key: 'sources.'+k, kind: 'switch', label: { reports: T('Reports from any AI'), claude_code: 'Claude Code' }[k] || k }))],
     ...(CONTRACT.settings.can_reserve ? [[T('Computer'), [
       { key: 'reserve_computer', kind: 'switch', label: T('Button “I’m using the computer”'), help: T('While you use it, the programs started by the sessions are slowed down, then get their speed back. Nothing is stopped.') }]]] : [])];
-  const get = key => key.split('.').reduce((o, k) => o && o[k], CONTRACT.settings), box = document.createElement('div'); let open = false, drawn = '', held = false;
+  const get = key => key.split('.').reduce((o, k) => o && o[k], CONTRACT.settings), box = document.createElement('div'); let open = false, held = false, rows = [], sending = false, trying = 0;
   box.id = 'options'; box.hidden = true; box.setAttribute('role', 'dialog'); document.body.append(box);
 
   const el = (tag, o = {}, ...inside) => { const e = Object.assign(document.createElement(tag), o); e.append(...inside); return e; };
-  async function save(key, value, typed) {   // typed: the field that is being left, perhaps for a click on another control: nothing is rebuilt under it
-    const [a, b] = key.split('.'), error = await agir({ quoi: 'reglages', valeurs: { [a]: b ? { [b]: value } : value } }); note.textContent = error || ''; if (!error) { if (b) CONTRACT.settings[a] = { ...CONTRACT.settings[a], [b]: value }; else CONTRACT.settings[a] = value; } SOUND.apply(); if (error) note.scrollIntoView({ block: 'center' }); if (typed) { drawn = JSON.stringify(CONTRACT.settings); if (!error && document.activeElement !== typed) typed.value = key === 'title' && value === 'The studio' ? T('The studio') : value; } else draw(true); show(); if (!error && key === 'language') location.reload();
+  const note = el('p', { className: 'wrong' }); note.setAttribute('role', 'alert'); const tell = t => { note.textContent = t; if (t) note.scrollIntoView({ block: 'center' }); };
+  // A choice counts at once on screen, then goes to the engine: one request at a time, and only the last value of each setting
+  function save(key, value) { CONTRACT.settings = CONTRACT.put(CONTRACT.settings, key, value); CONTRACT.pending.set(key, value); SOUND.apply(); tell(''); show(); refresh(); send(); }
+  async function send() {
+    if (sending) return; sending = true; let wrong = '', reload = false; const wait = CONTRACT.pending;
+    while (wait.size) {
+      const [key, value] = wait.entries().next().value, [a, b] = key.split('.'), error = await agir({ quoi: 'reglages', valeurs: { [a]: b ? { [b]: value } : value } }), again = wait.get(key) !== value;
+      wait.delete(key); if (again) wait.set(key, get(key)); else if (error) wrong = error; else if (key === 'language') reload = true;   // changed again in the meantime: it leaves again, after the others
+    }
+    sending = false; if (reload) location.reload(); else if (wrong) { tell(wrong); if (!FICTIF) relire(); }   // the next reading brings back the value of the engine
   }
-  let note = el('p', { className: 'wrong' });
+  const listen = name => { clearTimeout(trying); trying = setTimeout(() => SOUND.play(name, true), 250); };   // once, when the slider stops
+  const named = v => !v || v === 'The studio' ? T('The studio') : v;   // the default name is translated
   function line(o) {
-    const v = get(o.key), off = o.needs && !get(o.needs), row = el('div', { className: 'opt'+(off ? ' off' : '') }), name = 'opt-'+o.key, label = el('label', { htmlFor: name, textContent: o.label }); row.append(label); let i;
-    if (o.kind === 'switch') { i = el('input', { type: 'checkbox', checked: !!v }); i.onchange = () => save(o.key, i.checked).then(() => { if (o.key === 'sound.on' && i.checked) SOUND.play('finished', true); }); }
-    else if (o.kind === 'choice') { i = el('select'); for (const [c, t] of o.choices()) i.append(el('option', { value: c, textContent: t, selected: c === v })); i.onchange = () => save(o.key, i.value); }
-    else if (o.kind === 'range') { const said = el('output', { textContent: o.show(v) }); i = el('input', { type: 'range', min: o.min, max: o.max, step: o.step, value: v }); i.oninput = () => { said.textContent = o.show(+i.value); }; i.onchange = () => save(o.key, +i.value).then(() => { if (o.key === 'sound.volume') SOUND.play('finished', true); }); row.append(said); }
-    else if (o.kind === 'number') { i = el('input', { type: 'number', min: o.min, max: o.max, value: v }); i.onchange = () => { const n = Math.round(+i.value); if (n >= o.min && n <= o.max) save(o.key, n, i); else i.value = get(o.key); }; }
-    else { i = el('input', { type: 'text', maxLength: 40, value: v === 'The studio' ? T('The studio') : v || '' }); i.onchange = () => { const w = i.value.trim(); save(o.key, o.key === 'title' && (!w || w === T('The studio')) ? 'The studio' : w, i); }; }
-    i.id = name; i.disabled = !!off; if (o.test && o.kind === 'switch') { const b = el('button', { type: 'button', className: 'try', title: T('Listen'), textContent: '♪' }); b.setAttribute('aria-label', T('Listen')+' : '+o.label); b.disabled = !!off; b.onclick = () => SOUND.play(o.test, true); row.append(b); }
-    row.append(i); return o.help ? [row, el('small', { textContent: o.help })] : [row];
+    const row = el('div', { className: 'opt' }), name = 'opt-'+o.key; row.append(el('label', { htmlFor: name, textContent: o.label })); let i, said = () => {}, b = null; const shown = v => o.key === 'title' ? named(v) : v ?? '';
+    if (o.kind === 'switch') { i = el('input', { type: 'checkbox' }); i.onchange = () => { save(o.key, i.checked); if (o.key === 'sound.on' && i.checked) listen('finished'); }; }
+    else if (o.kind === 'choice') { i = el('select'); for (const [c, t] of o.choices()) i.append(el('option', { value: c, textContent: t })); i.onchange = () => save(o.key, i.value); }
+    else if (o.kind === 'range') { const out = el('output'); i = el('input', { type: 'range', min: o.min, max: o.max, step: o.step }); said = v => { out.textContent = o.show(v); }; i.oninput = () => said(+i.value); i.onchange = () => { save(o.key, +i.value); if (o.key === 'sound.volume') listen('finished'); }; row.append(out); }
+    else if (o.kind === 'number') { i = el('input', { type: 'number', min: o.min, max: o.max }); i.onchange = () => { const n = Math.round(+i.value); if (i.value && n >= o.min && n <= o.max) { i.value = n; save(o.key, n); } else { i.value = get(o.key); tell(T`“${o.label}”: between ${o.min} and ${o.max}`); } }; }
+    else { i = el('input', { type: 'text', maxLength: 40 }); i.onchange = () => { const w = i.value.trim(); save(o.key, o.key === 'title' && (!w || w === T('The studio')) ? 'The studio' : w); i.value = shown(get(o.key)); }; }
+    i.id = name; i.addEventListener('blur', () => setTimeout(refresh)); if (o.test && o.kind === 'switch') { b = el('button', { type: 'button', className: 'try', title: T('Listen'), textContent: '♪' }); b.setAttribute('aria-label', T('Listen')+' : '+o.label); b.onclick = () => SOUND.play(o.test, true); row.append(b); }
+    row.append(i); rows.push(() => {   // brings the line up to date without rebuilding it, and never under the hand of the human
+      const v = get(o.key), off = !!o.needs && !get(o.needs); row.classList.toggle('off', off); i.disabled = off; if (b) b.disabled = off;
+      if (o.kind === 'switch') i.checked = !!v; else if (!(o.kind === 'range' ? held : document.activeElement === i)) { i.value = shown(v); said(v); }
+    });
+    return o.help ? [row, el('small', { textContent: o.help })] : [row];
   }
-  function draw(force) {
-    if (!open) return; const now = JSON.stringify(CONTRACT.settings); if (!force && (now === drawn || held || box.contains(document.activeElement) && document.activeElement.matches('input[type=text],input[type=number],select'))) return; drawn = now;
-    const focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '', top = box.scrollTop, close = el('button', { type: 'button', id: 'optclose', textContent: '✕', title: T('Close') }); close.setAttribute('aria-label', T('Close')); close.onclick = () => toggle(false);
+  const refresh = () => { if (open) for (const r of rows) r(); };
+  function build() {
+    rows = []; const close = el('button', { type: 'button', id: 'optclose', textContent: '✕', title: T('Close') }); close.setAttribute('aria-label', T('Close')); close.onclick = () => toggle(false);
     const folder = el('button', { type: 'button', textContent: T('Open the folder of the reports') }); folder.onclick = async () => dire(await agir({ quoi: 'dossier' }));
     box.replaceChildren(close, el('h2', { textContent: T('Options') }), note, ...list().filter(([, l]) => l.length).flatMap(([t, l]) => [el('h3', { textContent: t }), ...l.flatMap(line)]), el('h3', { textContent: T('Going further') }), el('p', { className: 'pale', textContent: T('Everything can be changed: ask your AI to read AGENTS.md, in the folder of the studio.') }), folder);
-    box.scrollTop = top; if (focus) { const e = document.getElementById(focus); if (e) e.focus({ preventScroll: true }); }
   }
-  function toggle(to = !open) { open = to; box.hidden = !open; $('bopt').setAttribute('aria-expanded', open); if (open) { drawn = note.textContent = ''; draw(true); $('optclose').focus(); } else $('bopt').focus(); }
+  function toggle(to = !open) { open = to; box.hidden = !open; $('bopt').setAttribute('aria-expanded', open); if (open) { note.textContent = ''; build(); refresh(); box.scrollTop = 0; $('optclose').focus(); } else $('bopt').focus(); }
   function show() { // the settings that the page itself uses
     const s = CONTRACT.settings, title = s.title && s.title !== 'The studio' ? s.title : T('The studio'); $('titre').textContent = title; $('insigne').textContent = s.badge || ''; document.title = title; document.documentElement.lang = LANG.code;
     $('bred').hidden = etat ? etat.reductible === false : false; document.querySelector('.boitepc').hidden = !(s.reserve_computer && s.can_reserve); $('etatpc').hidden = !s.reserve_computer;
   }
-  box.addEventListener('pointerdown', () => { held = true; }); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { held = false; });
+  box.addEventListener('pointerdown', () => { held = true; }); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { setTimeout(() => { held = false; refresh(); }); });   // after the 'change' of the slider
   $('bopt').onclick = () => toggle(); document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { toggle(false); e.stopPropagation(); } }, true);
   document.addEventListener('pointerdown', e => { if (open && !e.target.closest('#options,#bopt')) toggle(false); });
-  const module = { nom: 'options', recu() { show(); draw(); }, toggle }; MODULES.push(module); return module;
+  const module = { nom: 'options', recu() { show(); refresh(); }, toggle }; MODULES.push(module); return module;
 })();

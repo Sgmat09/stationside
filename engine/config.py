@@ -105,8 +105,7 @@ def change(settings, values, path=None):
     if wrong:
         raise ValueError(wrong)
     write_json(path, after)
-    settings.clear()
-    settings.update(checked)
+    settings.update(checked)  # always the same keys: another thread may be going through them
 
 
 def _switches(s):

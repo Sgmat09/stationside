@@ -297,6 +297,14 @@ class State(Base):
         self.report('a', tasks=[dict(id='t', state='done', result='Good')])
         self.assertEqual(len(e.read()['done']), 2)
 
+    def test_fewer_days_hide_without_erasing(self):
+        e, now = self.engine(), time.time()
+        old = dict(duration=None, room='a', room_name='A', title='T', result='', ok=True)
+        e.archives = {str(d): dict(old, date=now - d * 86400) for d in (2, 20, 91)}
+        shown = lambda days: (e.settings.update(archive_days=days), sorted(d['id'] for d in e.read()['done']))[1]
+        self.assertEqual((shown(14), shown(1), shown(30)), (['2'], [], ['2', '20']))
+        self.assertEqual(sorted(config.read_json(os.path.join(self.home, 'done.json'))), ['2', '20'])
+
     def test_silence_then_sleep(self):
         e, now = self.engine(), time.time()
         self.report('a', state='working')
@@ -412,6 +420,16 @@ class Web(Base):
         self.assertEqual(self.ask('words.js')[0], 200)
         code, body = self.ask('state')
         self.assertEqual((code, json.loads(body)['can_compact']), (200, False))
+
+    def test_a_change_is_never_undone_by_an_old_reading(self):
+        self.ask('state')
+        self.loop.stopped = True  # no new reading any more
+        self.loop.wake.set()
+        self.loop.join(10)
+        self.loop.refresh = lambda: None
+        self.assertTrue(json.loads(self.ask('action', {'do': 'settings', 'values': {'archive_days': 3, 'sound': {'on': True}}})[1])['ok'])
+        s = json.loads(self.ask('state')[1])['settings']
+        self.assertEqual((s['archive_days'], s['sound']['on'], 'home' in s, 'languages' in s), (3, True, False, True))
 
     def test_only_from_here(self):
         self.assertEqual(self.ask('state', key='wrong')[0], 404)

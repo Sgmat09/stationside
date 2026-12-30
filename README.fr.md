@@ -11,7 +11,7 @@ votre bureau.
 - **Toute IA peut s'y raccorder** : un petit fichier, une commande, une requête web ou un serveur MCP. Les sessions de Claude Code sont trouvées toutes seules.
 - **La salle montre le travail** : une forge pour les compilations, un stand de tir pour les essais, une carte des étoiles pour les simulations, un
   plateau photo pour les images, une fusée pour un envoi.
-- **La station suit votre ordinateur** : calme au repos, nuit quand vous êtes parti, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
+- **La station suit votre ordinateur** : calme au repos, nuit quand plus rien ne bouge depuis un moment, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
 - **Les messages voyagent** : un développeur en porte un dans une autre salle ; de petits drones portent celui envoyé à plusieurs.
 - **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
 - **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.

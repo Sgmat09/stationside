@@ -9,7 +9,7 @@ its long tasks is written above the door. When a session needs you, its dev walk
 
 - **Any AI can connect**: a small file, a command, a web request or an MCP server. Sessions of Claude Code are found on their own.
 - **The room shows the work**: a forge for builds, a firing range for tests, a star map for simulations, a photo set for images, a rocket for a push.
-- **It follows your computer**: quiet at rest, night when you are away, yellow alert when it is busy, red alert when it is flat out.
+- **It follows your computer**: quiet at rest, night when nothing has moved for a while, yellow alert when it is busy, red alert when it is flat out.
 - **Messages travel**: a dev carries one to another room; small drones carry one sent to several.
 - **Sound effects and options**: gear button, top right. Sound is off until you turn it on.
 - **Yours to change**: no dependency, no build step. Edit a file of `web/` and the open window shows it.

@@ -15,6 +15,7 @@ from .texts import duration, t
 LIGHT, FULL = 3, 15      # seconds between two readings; between two readings of the programs
 MESSAGES = 600           # a message is told for ten minutes
 KIND_HELD = 30           # a kind of work is seen at least this long
+KEPT_DAYS = config.LIMITS['archive_days'][1]  # the archives are erased after that; the setting only says what is shown
 BUSY = 0.3               # cores: from there, a program left by an idle session is at work
 
 
@@ -218,7 +219,7 @@ class Engine:
         active = any(r['state'] in ('working', 'running') for r in rooms.values())
         waiting = sum(r['state'] == 'waiting' for r in rooms.values())
         self.tasks.forget(now)
-        self.archives = {i: a for i, a in self.archives.items() if now - a['date'] <= s['archive_days'] * 86400}
+        self.archives = {i: a for i, a in self.archives.items() if now - a['date'] <= KEPT_DAYS * 86400}
         pc = self.attempt('computer', lambda: self.machine.state(now, active)) or dict(cpu=0, gpu=None, memory=0, level='normal', night=False, present=True, playing=False)
         playing = pc.pop('playing', False)
         r = self.attempt('computer', lambda: self.machine.returned(now))
@@ -226,12 +227,15 @@ class Engine:
         if r:
             ok = [bool(a['ok']) for a in self.archives.values() if r['since'] <= a['date'] <= r['until']]
             back = dict(id='%x' % int(r['since']), absence=duration(r['until'] - r['since']), done=sum(ok), failed=len(ok) - sum(ok), waiting=waiting)
-        public = {k: v for k, v in s.items() if k not in ('home', 'port', 'window', 'problems')}
         return dict(now=now, clock=time.strftime('%H:%M', time.localtime(now)), playing=playing,
-                    settings=dict(public, languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt'),
+                    settings=self.public_settings(),
                     pc=dict(pc, back=back, **self.reserve.state(now)), rooms=[rooms[i] for i in self.in_order(lit)],
                     sleeping=[dict(id=i, name=rooms[i]['name'], since=rooms[i]['since']) for i in sorted(rooms, key=lambda i: -since[i]) if i not in lit],
                     done=self.done(now), messages=self.messages(now, sessions), hidden=0, notice=self.notice())
+
+    def public_settings(self):
+        shown = {k: v for k, v in self.settings.items() if k not in ('home', 'port', 'window', 'problems')}
+        return dict(shown, languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt')
 
     def room(self, now, x):
         i, state = x['id'], x['state']
@@ -279,7 +283,7 @@ class Engine:
     def done(self, now):
         today = time.localtime(now)[:3]
         return [dict(a, id=i, when=time.strftime('%H:%M' if time.localtime(a['date'])[:3] == today else '%d/%m', time.localtime(a['date'])))
-                for i, a in sorted(self.archives.items(), key=lambda x: -x[1]['date'])]
+                for i, a in sorted(self.archives.items(), key=lambda x: -x[1]['date']) if now - a['date'] <= self.settings['archive_days'] * 86400]
 
     def messages(self, now, sessions):
         names = {}

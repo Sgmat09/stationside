@@ -1274,6 +1274,7 @@ addEventListener('resize', redimensionne);
 function dessineSurvol() { const s = survol || (ouvert && salle(ouvert)); if (!s || reduit) return; const M = repere(s), c = 0xffe9b0, l = s.l, a = survol ? 1 : .6; for (const [x, z, w, d] of [[l/2, .03, l, .05], [l/2, s.p-.03, l, .05], [.03, s.p/2, .05, s.p], [l-.03, s.p/2, .05, s.p]]) V.boite(M, x, .036, z, w, .012, d, .004, c, { e: a }); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) halo([s.x+l*(i+.5)/4, .1, s.z+s.p*(j+.5)/3], 1.7, c, .045*a); }
 
 // ───────────────────────── From the reading to the action ─────────────────────────
+const ancien = (f, n) => f.date !== null && n.maintenant-f.date > 900;   // finished long ago, and only shown again: the archives were made longer in the options
 const connus = { messages: new Set(), finis: new Set() };
 function porte(m, date) { // a message seen live: the drones module decides, on foot or by air; without it, on foot
   const c = { vers: m.vers, texte: abrege(m.texte.replace(/\s+/g, ' ').trim(), 110) || T('A message for you') };
@@ -1312,7 +1313,7 @@ function applique(n, premier, direct) {
   if (!direct) { const [plus, moins] = accordeRobots(false); for (const [id, k] of plus) raconte(k > 1 ? T`${k} agents join ${nomDe(id)}` : T`An agent joins ${nomDe(id)}`); for (const [id, k] of moins) if (nomDe(id)) raconte(k > 1 ? T`${k} agents finished at ${nomDe(id)}` : T`An agent finished at ${nomDe(id)}`); }
   if (DRONES.panne) DRONES.aPied();
   for (const m of n.messages) { if (connus.messages.has(m.id)) continue; connus.messages.add(m.id); if (premier) continue; const de = nomDe(m.de), a = nomDe(m.vers); if (!de || !a || m.de === m.vers) continue; if (direct) raconte(T`Message from ${de} to ${a}`); else porte(m, m.date ?? n.maintenant); }
-  for (const f of [...n.finis].reverse()) { if (connus.finis.has(f.id)) continue; connus.finis.add(f.id); if (premier) continue; const de = f.sessionNom || nomDe(f.session); raconte(de ? T`Done: ${f.titre} (${de})` : T`Done: ${f.titre}`); if (!direct) envoie(devs[f.session], { quoi: 'caisse', titre: f.titre, bon: f.bon }); }
+  for (const f of [...n.finis].reverse()) { if (connus.finis.has(f.id)) continue; connus.finis.add(f.id); if (premier || ancien(f, n)) continue; const de = f.sessionNom || nomDe(f.session); raconte(de ? T`Done: ${f.titre} (${de})` : T`Done: ${f.titre}`); if (!direct) envoie(devs[f.session], { quoi: 'caisse', titre: f.titre, bon: f.bon }); }
   if (direct) { pasPC(0, true); grains.vide(); } modules('recu', av, n, direct); if (direct) majTeinte();   // the light of an alert already running, even on the frozen frame of a game
  
   if (change) raconte(reserve ? T('You are using the computer: calculations slow down') : T('Computer released: calculations resume'));
@@ -1329,7 +1330,7 @@ let minuteur = 0, enLecture = false, encore = false, rates = 0, version = null;
 async function relire() { // every 3 s; 30 s when the page is hidden or during a game
   if (FICTIF) return; clearTimeout(minuteur); if (enLecture) { encore = true; return; } enLecture = true; let b = null;
   try { b = await SOURCE.lire(); } catch { /* counted below, like an empty answer */ }
-  enLecture = false; if (b) { rates = 0; if (muet) { muet = false; dernierRecu = 0; } if (version === null) version = b.version; else if (b.version !== version) { location.reload(); return; } try { recu(b); } catch (e) { accroc(e); } } else if (++rates >= 3 && !muet) { muet = true; majLigne(); }
+  enLecture = false; if (b) { rates = 0; if (muet) { muet = false; dernierRecu = 0; } if (version === null) version = b.version; else if (b.version !== version && !CONTRACT.pending.size) { location.reload(); return; } try { recu(b); } catch (e) { accroc(e); } } else if (++rates >= 3 && !muet) { muet = true; SOUND.hush(); majLigne(); }
   minuteur = setTimeout(relire, encore ? 50 : etat && (document.hidden || etat.enJeu) ? 30000 : 3000); encore = false;
 }
 
@@ -1367,7 +1368,7 @@ function ouvrirExemple() {
 }
 majLigne();
 // The demo served by the engine keeps the real settings, and reloads when a file of web/ changes
-async function suitMoteur() { try { const b = await MOTEUR.lire(); if (version === null) version = b.version; else if (version !== b.version) location.reload(); } catch { /* the demo goes on alone */ } }
+async function suitMoteur() { try { const b = await MOTEUR.lire(); if (version === null) version = b.version; else if (version !== b.version && !CONTRACT.pending.size) location.reload(); } catch { /* the demo goes on alone */ } }
 $('wip').hidden = !PARAM.has('wip');
 if (FICTIF) { const s = document.createElement('script'); s.src = 'exemple.js'; s.onload = async () => { if (SERVI && !fige) { await suitMoteur(); setInterval(suitMoteur, 3000); } ouvrirExemple(); }; document.head.appendChild(s); } else relire();
 

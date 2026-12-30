@@ -173,7 +173,8 @@ class Server(http.server.ThreadingHTTPServer):
 
     def state(self):
         s, w = self.loop.get(), self.window
-        return s and dict(s, version=Page.version(), mode=w.mode if w else 'full', can_compact=bool(w and w.can_compact))
+        # The settings of this instant: the last reading may be older than a change just made.
+        return s and dict(s, settings=self.loop.engine.public_settings(), version=Page.version(), mode=w.mode if w else 'full', can_compact=bool(w and w.can_compact))
 
     def report(self, d):
         try:
