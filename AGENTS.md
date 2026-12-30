@@ -77,7 +77,7 @@ Rules that keep it working:
 1. The page and the engine only meet in `docs/PROTOCOL.md`. Change it, `web/contract.js` and `engine/state.py` together.
 2. Text coming from a session is foreign: escape it (`ech(…)`) before any `innerHTML`. No `style="…"` in HTML and no inline script: the page's security policy blocks them.
 3. Every text on screen goes through `T('…')` (page) or `t("…")` (engine), in English, with its translation in `web/lang/fr.json` or `engine/lang/fr.json`.
-4. At most 30 frames per second; nothing flashes more than three times per second.
+4. At most 30 frames per second; nothing flashes more than three times per second. An endless CSS animation must be `paused` (`avanceCSS()` in studio.js moves it) and shadows over the station are `box-shadow`, never `filter`: otherwise the browser redraws the whole window at every refresh of the screen. Movements count in seconds (`dt`), never in frames.
 5. The server only listens on 127.0.0.1, behind its key. Do not loosen the checks of `engine/server.py`.
 6. No hiss in the sounds: notes only, no noise generator.
 7. Finish with `python -m unittest discover tests`, then open the demo and look at it, in English and in French.

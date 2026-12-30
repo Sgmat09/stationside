@@ -199,7 +199,7 @@ void main(){
       for(int i=0;i<5;i++){ float fi=float(i); float y=.72-fi*.3; float L=-.75+1.3*h11(fi+s)*.8; float m=smoothstep(.05,.02,abs(q.y-y+.03*sin(q.x*26.+fi)))*step(-.85,q.x)*step(q.x,L); alb=mix(alb,h11(fi*3.+s)>.65?vec3(.8,.16,.12):enc,m*.85); }
       vec2 c=q-vec2(.52,-.28); float d=abs(length(c*vec2(1.6,1.))-.4); alb=mix(alb,vec3(.1,.5,.25),smoothstep(.07,.03,d)); d=abs(max(abs(c.x+.03)*2.2,abs(c.y-.72))-.2); alb=mix(alb,vec3(.8,.3,.1),smoothstep(.06,.03,d)); } }
   else if(mat==9){ // hull
-    vec3 q=vP; vec2 u=abs(vNL.y)>.7?q.xz:abs(vNL.x)>.7?q.zy:q.xy; vec2 g=vec2(1.7,1.7); if(abs(vNL.y)<=.7) g=vec2(1.7,.62); float r=floor(u.y/g.y); u.x+=mod(r,2.)*.85; vec2 c=floor(u/g); vec2 f=abs(fract(u/g+.0)-.5)*g; vec2 b=g*.5-f; float j=1.-smoothstep(.012,.035,min(b.x,b.y)); alb*=.84+.28*h21(c+31.); alb*=1.-.45*j; gloss=.3; }
+    vec3 q=uDyn>.5?vL:vP; /* what moves carries its plates along */ vec2 u=abs(vNL.y)>.7?q.xz:abs(vNL.x)>.7?q.zy:q.xy; vec2 g=vec2(1.7,1.7); if(abs(vNL.y)<=.7) g=vec2(1.7,.62); float r=floor(u.y/g.y); u.x+=mod(r,2.)*.85; vec2 c=floor(u/g); vec2 f=abs(fract(u/g+.0)-.5)*g; vec2 b=g*.5-f; float j=1.-smoothstep(.012,.035,min(b.x,b.y)); alb*=.84+.28*h21(c+31.); alb*=1.-.45*j; gloss=.3; }
   else if(mat==10){ // bookshelves
     if(devant){ float n=3.; float y=uv.y*n; float e=floor(y); float fy=fract(y); float x=uv.x*vH.x*26.; float c=floor(x); float r=h21(vec2(c,e+p1)); float ht=.55+.32*h21(vec2(c+4.,e+p1)); vec3 k=r<.22?vec3(.5,.10,.08):r<.42?vec3(.08,.22,.42):r<.6?vec3(.62,.42,.12):r<.78?vec3(.10,.32,.26):vec3(.55,.52,.46); float m=step(.1,fy)*step(fy,ht)*step(.1,fract(x))*step(.18,h21(vec2(floor(c/5.),e*3.+p1))); alb=mix(alb*.28,k,m); alb=mix(alb,vC.rgb*1.05,step(fy,.1)); } }
   else if(mat==11){ // solar panel
@@ -1336,6 +1336,8 @@ async function relire() { // every 3 s; 30 s when the page is hidden or during a
 
 // ───────────────────────── Loop ─────────────────────────
 let dtVu = 0; window.mesure = 0; const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); let reqs = [], msCPU = 0, msGPU = 0, nM = 0, nG = 0;
+// Gauge reflections, calls, alert bars: paused CSS animations, moved forward here (see the top of studio.css)
+function avanceCSS() { const t = temps*1000; for (const a of document.getAnimations()) if (a instanceof CSSAnimation && a.playState === 'paused') a.currentTime = t; }
 function image(dt) {
   const t0 = performance.now(); if (dt) pas(dt); majLumiere(dt || .033);
   if (trajet) { trajet.t = Math.min(1, trajet.t+(dt || .033)/.55); const k = doux(0, 1, trajet.t); for (const c of ['k', 'x', 'y', 'z']) cam[c] = c === 'k' ? Math.exp(mel(Math.log(trajet.de.k), Math.log(trajet.a.k), k)) : mel(trajet.de[c], trajet.a[c], k); if (trajet.a.az !== undefined) cam.az = mel(trajet.de.az, trajet.a.az, k); if (trajet.t >= 1) trajet = null; camSale(); }
@@ -1343,19 +1345,21 @@ function image(dt) {
   if (etatChange) { etatChange = false; majEtiquettes(); majEcrans(); } dtVu = dt; dessineVivant(); dessineSurvol();
   let q = null; if (ext && reqs.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); } rendImage(temps); if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); reqs.push(q); }
   if (reqs.length && gl.getQueryParameter(reqs[0], gl.QUERY_RESULT_AVAILABLE)) { const r = reqs.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { nG++; msGPU += (gl.getQueryParameter(r, gl.QUERY_RESULT)/1e6-msGPU)/Math.min(nG, 90); } gl.deleteQuery(r); }
-  if (!reduit) { if (camBouge) { placeEtiquettes(); camBouge = false; } majBulles(); } const e = performance.now()-t0; nM++; if (nM > 5) msCPU += (e-msCPU)/Math.min(nM-5, 90); window.mesure = +(msCPU+msGPU).toFixed(2); window.mesureDetail = { processeur: +msCPU.toFixed(2), carte: +msGPU.toFixed(2) };
+  if (!reduit) { if (camBouge) { placeEtiquettes(); camBouge = false; } majBulles(); } avanceCSS(); const e = performance.now()-t0; nM++; if (nM > 5) msCPU += (e-msCPU)/Math.min(nM-5, 90); window.mesure = +(msCPU+msGPU).toFixed(2); window.mesureDetail = { processeur: +msCPU.toFixed(2), carte: +msGPU.toFixed(2) };
 }
 // A hiccup does not leave a dead frame: the page reloads, without insisting
 function accroc(e) { console.error(e); if (accroc.vu || fige) return; accroc.vu = true; let n = 0; try { n = +sessionStorage.getItem('accrocs') || 0; sessionStorage.setItem('accrocs', n+1); } catch { n = 9; } dire(n < 3 ? T('The drawing hit a snag, reloading the page') : T('The drawing hit a snag: close the window and open it again'), 3600); if (n < 3) setTimeout(() => location.reload(), 4000); }
 setTimeout(() => { try { sessionStorage.removeItem('accrocs'); } catch { /* nothing */ } }, 600000);
-let avant = 0, prochaine = 0, nImg = 0, roule = false; const CADENCE = 1000/30;   // thirty frames per second at most, whatever the screen
+let avant = 0, prochaine = 0, nImg = 0, roule = false; // thirty frames per second at most, whatever the screen; fifteen at night when you are away, except for an alert, a gesture on the page or a shooting star
+let geste = -1e9; for (const q of ['pointermove', 'pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { geste = performance.now(); }, { capture: true, passive: true });
+const cadence = () => PC.nuit > .99 && !etat.pc.present && ALERTE.jaune+ALERTE.rouge < .001 && !trajet && Math.abs(rot) < .002 && performance.now()-geste > 8000 && !PC.file ? 1000/15 : 1000/30;
 function reveille() { if (roule || !PLAN) return; roule = true; avant = performance.now(); requestAnimationFrame(tour); }
 function tour(t) {
   if (accroc.vu) { roule = false; return; }
   try {
     if (fige) { image(0); if (++nImg < 4) requestAnimationFrame(tour); else roule = false; return; }
     if (dort()) { if (document.hidden || !aDessiner) { roule = false; return; } aDessiner--; requestAnimationFrame(tour); image(0); return; }
-    requestAnimationFrame(tour); if (t < prochaine-1) return; prochaine = t-prochaine > 90 ? t+CADENCE : prochaine+CADENCE; const d = t-avant; avant = t; image(Math.min(.05, Math.max(.001, d/1000)));
+    requestAnimationFrame(tour); if (t < prochaine-1) return; const C = cadence(); prochaine = t-prochaine > 90 ? t+C : prochaine+C; const d = t-avant; avant = t; image(Math.min(.07, Math.max(.001, d/1000)));
   } catch (e) { roule = false; accroc(e); }
 }
 toile.addEventListener('webglcontextlost', e => { e.preventDefault(); accroc('graphics card'); });

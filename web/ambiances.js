@@ -376,7 +376,7 @@ MODULES.push({
     for (let tour = 0; tour < 2; tour++) { distribue(0); pasBF(0); pasEC(0); for (const p of persos) if (p.scene && p.id !== '#moi') { p.dt = 1/30; vis(p); } }
     for (let i = 0; i < 24; i++) { for (const k in devs) poseHumain(devs[k], .05); poseGestes(.05); } pasChaleur(0); NET = false; for (const p of persos) p.net = false;
   },
-  pas(dt) { pasFete(dt); distribue(dt); pasBF(dt); pasEC(dt); pasNuit(dt); pasChaleur(dt); poseGestes(dt); },
+  pas(dt) { pasFete(dt); distribue(dt); pasBF(dt); pasEC(dt); pasNuit(dt); PC.file = etoiles.length > 0; pasChaleur(dt); poseGestes(dt); },
   dessine(t) { dessineBF(); dessineEC(); dessineSommeil(t); dessineChat(t); dessineEquipe(t); dessineFete(t); dessineNuit(t); dessineChaleur(t); }
 });
 }
