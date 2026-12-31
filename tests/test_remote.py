@@ -187,8 +187,9 @@ class Remote(unittest.TestCase):
         self.assertTrue(self.lives(child))
         self.assertEqual(self.remote('stop', self.jobs()[0])[0], 0)
         self.wait(lambda: not self.lives(child), 10)
-        self.assertEqual(p.wait(30), 1)
-        p.communicate()
+        said = p.communicate(timeout=30)[1].decode()
+        self.assertEqual(p.returncode, 130)
+        self.assertIn('was stopped', said)
 
     @unittest.skipIf(os.name == 'nt', 'Ctrl+C cannot be sent there')
     def test_interrupted(self):
@@ -286,6 +287,9 @@ class Remote(unittest.TestCase):
         with self.assertRaises(computers.Unreachable) as e:
             self.ask('status', host='limited')
         self.assertIn('lets us in', computers.cause(str(e.exception)))
+        with self.assertRaises(computers.Unreachable) as e:
+            self.ask('status', host='killed')  # our own ssh ended without a word: nothing is known of that computer
+        self.assertEqual(str(e.exception), 'no answer')
         self.assertIn('without spaces', self.remote('add', 'Box', 'there', '--python', 'C:/Program Files/Python313/python.exe')[2])
         self.assertEqual(self.remote('add', 'Box', 'me@there', '--cores', '2')[0], 0)
         self.assertEqual(config.read_json(self.settings)['computers'], [dict(name='Box', ssh='me@there', cores=2, python='python3')])

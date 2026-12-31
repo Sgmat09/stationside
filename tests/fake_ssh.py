@@ -1,5 +1,5 @@
 """Stands for ssh in the tests: "the other computer" is this one, in another folder. Hosts: off (no answer), stray (its shell talks first), frozen (never answers),
-cut (the connection ends in the middle, once), mute (its answers to a sending are lost), tied (as on Windows: all that the connection started ends with it), nopython, limited (this key runs one program only), anything else: works."""
+cut (the connection ends in the middle, once), mute (its answers to a sending are lost), tied (as on Windows: all that the connection started ends with it), nopython, limited (this key runs one program only), killed (ssh itself was), anything else: works."""
 import os
 import subprocess
 import sys
@@ -16,6 +16,8 @@ if host == 'nopython':
 if host == 'limited':
     print('{"ok": false}')
     sys.exit(0)
+if host == 'killed':
+    sys.exit(1)
 if host == 'frozen':
     import time
     time.sleep(60)

@@ -141,10 +141,13 @@ def follow(computer, id, teller, root, out, title, ended):
             break
     ended.append(True)
     code = r['code'] if isinstance(r.get('code'), int) else 1
+    if r['why'] == 'stopped':
+        code = 130
+        say('the job was stopped')
     if r['why'] in ('cut', 'forgotten', 'full'):
         say({'cut': f'{computer["name"]} was restarted too many times during this job', 'forgotten': 'stopped there: nobody had asked for it for hours',
              'full': f'the disk of {computer["name"]} is full: the results are lost'}[r['why']])
-    elif code == 127 and r['why'] != 'stopped':
+    elif code == 127:
         say(f'the command was not found on {computer["name"]}: install it there, or choose the system with --os')
     fetched = not out or bring(computer, id, root, out)
     if fetched:

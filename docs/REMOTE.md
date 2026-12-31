@@ -65,7 +65,7 @@ program must be installed there. The exit code is that of the command.
   output and results included. Results nobody came for are erased after three days; a job nobody asked about for six hours is stopped.
 - **A result cannot be written here** (a program holds the file, the disk is full): the exit code is not 0, everything stays there for three days, and `python remote.py follow JOB` brings it back.
 - **That computer restarts**: the job starts again from the beginning, three times in all.
-- **Stop**: Ctrl+C stops the job there too. If the command was killed in another way, the job goes on there: `python remote.py stop JOB`. `python remote.py status` lists the jobs.
+- **Stop**: Ctrl+C stops the job there too (exit code 130). If the command was killed in another way, the job goes on there: `python remote.py stop JOB`. `python remote.py status` lists the jobs.
 
 Do not send there what measures speed, needs a screen, changes something outside its folder (a database, a deployment), or reads files that were not sent.
 
@@ -82,5 +82,5 @@ Do not send there what measures speed, needs a screen, changes something outside
 `remote.py` opens an ordinary SSH connection for each request, and sends `engine/relay.py` through it: nothing is installed there. That program puts each job in
 `~/.stationside-relay/jobs`, starts it on its own, out of reach of the connection, and answers questions about it. `STATIONSIDE_SSH` may name another `ssh` program.
 
-Tried from Windows and Linux towards Windows and Linux, restarts and cut connections included, but with a stand-in for the SSH connection: **a real SSH server and a Mac are still
-to be tried**, reports are welcome.
+Tried for real from Windows and Linux towards a Windows 11 computer (its own OpenSSH server, an account without administrator rights): results, cut connections, a killed command,
+stops, 300 MB sent. Restarts of that computer, and Linux at the other end, were tried with a stand-in for the SSH connection. **A Mac is still to be tried**, reports are welcome.

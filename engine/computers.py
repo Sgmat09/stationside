@@ -67,7 +67,7 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
         p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     except OSError as e:
         raise Unreachable(f'ssh: {e.strerror or e}')
-    moved, over, said, cut = [time.monotonic(), frozen], threading.Event(), [], threading.Event()
+    moved, over, said, cut, spoke = [time.monotonic(), frozen], threading.Event(), [], threading.Event(), False
 
     def watch():
         while not over.wait(1):
@@ -99,6 +99,7 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
             l = p.stdout.readline(1_000_000)
             if not l or l.startswith(mark):
                 break
+            spoke = True
         moved[:] = time.monotonic(), frozen
         if not l.startswith(mark) or not l.endswith(b'\n'):
             try:
@@ -109,8 +110,8 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
             listener.join(3)
             words = b''.join(said).decode('utf-8', 'replace').strip().splitlines()
             why = next((w.strip() for w in reversed(words) if w.strip()), '')
-            if p.returncode != 255 and not cut.is_set():  # 255: the code ssh keeps for itself. Any other: we did get in
-                why = NO_PYTHON + (why or 'it said nothing; is this key limited to one program there?')
+            if p.returncode != 255 and not cut.is_set() and (why or spoke):  # 255: the code ssh keeps for itself. Any other: we did get in, unless ssh was killed here
+                why = NO_PYTHON + (why or 'something else answered; is this key limited to one program there?')
             e = Unreachable(why or 'no answer')
             e.refused = p.returncode == 255
             raise e
