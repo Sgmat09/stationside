@@ -15,10 +15,13 @@ its long tasks is written above the door. When a session needs you, its dev walk
 - **A guide of the animations**: button “Animations”, bottom right. Every scene is played, with what it stands for.
 - **Notes on your desk**: a session that has finished leaves one, with its last words. It stays until you look at it.
 - **Messages travel**: a dev carries one to another room; small drones carry one sent to several.
+- **Your other computers can help**: `remote.py` runs a long computation on another computer of yours and brings its results back. Each one is a small station next door, with its shuttle.
+  Off until you link one: [docs/REMOTE.md](docs/REMOTE.md).
 - **Sound effects and options**: gear button, top right. Sound is off until you turn it on.
 - **Yours to change**: no dependency, no build step. Edit a file of `web/` and the open window shows it.
 
-Everything stays on your computer: the page is served on `127.0.0.1` behind a private address, and Stationside never sends anything anywhere. Its window
+Everything stays on your computer: the page is served on `127.0.0.1` behind a private address, and Stationside sends nothing anywhere, except to the other computers
+of yours that you link yourself, if any. Its window
 opens in a browser profile of its own, cut off from the network and without your accounts; only Edge itself still says hello to Microsoft when it starts, as it
 does with any window. (With `"window": "browser"`, it is a tab of your usual browser, which behaves as usual.)
 

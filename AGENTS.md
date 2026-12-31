@@ -39,6 +39,10 @@ python /path/to/report.py --id my-session --state idle
   and nothing after.
 - For a command longer than ten minutes, during which you cannot report: `python /path/to/examples/follow.py --id my-session --title "…" -- <command>` runs it, shows its
   progress in your room and keeps the room awake.
+- If the human linked another computer (`python /path/to/remote.py status`), send it your long computations and test suites:
+  `python /path/to/remote.py run --title "Test suite" --out results -- <command>`, from the project folder. Output and exit code are the same, the progress is shown on its own,
+  and it runs here when that computer is off or full. Give `--out` for every folder you need back; run it in the background, for a kill does not stop the job
+  (`remote.py stop <job>` does). Not for speed measurements, screens, or work that changes something outside its folder. Read `docs/REMOTE.md` first. Never link a computer yourself: the human decides.
 - `--pid <number of your main program>` (optional) lets the window show what you use of the computer, and close your room when that program ends.
 - Keep one id for the whole session, and a new `--task` id for each new task. At least one report every ten minutes while you work; after that the room looks idle.
 - In PowerShell, give JSON on the standard input (`--json -`): quotes given in the command are lost.
@@ -79,6 +83,7 @@ Rules that keep it working:
 2. Text coming from a session is foreign: escape it (`ech(…)`) before any `innerHTML`. No `style="…"` in HTML and no inline script: the page's security policy blocks them.
 3. Every text on screen goes through `T('…')` (page) or `t("…")` (engine), in English, with its translation in `web/lang/fr.json` or `engine/lang/fr.json`.
 4. At most 30 frames per second; nothing flashes more than three times per second. An endless CSS animation must be `paused` (`avanceCSS()` in studio.js moves it) and shadows over the station are `box-shadow`, never `filter`: otherwise the browser redraws the whole window at every refresh of the screen. Movements count in seconds (`dt`), never in frames.
-5. The server only listens on 127.0.0.1, behind its key. Do not loosen the checks of `engine/server.py`.
-6. No hiss in the sounds: notes only, no noise generator.
-7. Finish with `python -m unittest discover tests`, then open the demo and look at it, in English and in French.
+5. `computers` (settings) never becomes changeable from the page, and no address of a computer goes into the state: programs run there.
+6. The server only listens on 127.0.0.1, behind its key. Do not loosen the checks of `engine/server.py`.
+7. No hiss in the sounds: notes only, no noise generator.
+8. Finish with `python -m unittest discover tests`, then open the demo and look at it, in English and in French.

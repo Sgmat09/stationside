@@ -3,6 +3,9 @@ import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
+import sys
 import time
 from datetime import datetime
 
@@ -75,7 +78,7 @@ def clean(id, d, written):
         tasks.append(dict(id=text(x.get('id'), 80) or str(i), title=text(x.get('title'), 160) or text(x.get('id'), 80) or 'Task', state=state,
                           progress=progress(x.get('progress')), count=[int(steps.group(1)), int(steps.group(2))] if steps else None,
                           detail=text(x.get('detail'), 300), end=moment(x.get('end'), written), end_said=text(x.get('end'), 20),
-                          run=x['started'] if number(x.get('started')) else None, started=_date(x.get('started'), written), ended=_date(x.get('ended'), written), result=text(x.get('result'), 400),
+                          run=x['started'] if number(x.get('started')) else None, started=_date(x.get('started'), written), ended=_date(x.get('ended'), written), result=text(x.get('result'), 400), on=text(x.get('on'), 40),
                           log=[text(l, 300) for l in x['log'][-12:]] if isinstance(x.get('log'), list) else []))
     question = text(d.get('question'), 1000)
     state = d.get('state') if d.get('state') in STATES else ''
@@ -211,6 +214,94 @@ def update(home, d):
             raise ValueError('the report is too long')
         config.write_json(path, r)
     return r
+
+
+PROGRESS = re.compile(r'(\d+)\s*/\s*(\d+)|(\d+(?:\.\d+)?)\s*%')
+
+
+class Teller:
+    """Tells the studio how one command is going, from what it writes. Used by examples/follow.py and remote.py. Never stops the work: a report that fails is lost."""
+
+    def __init__(self, home, id, title, task='command', name=None, kind=None, on='', within=''):
+        self.home, self.id, self.title, self.task, self.name, self.kind, self.on, self.within = home, id, title, task, name, kind, on, within
+        self.last, self.half, self.said = '', b'', 0
+        there = config.read_json(path_of(home, id), {}) if self.known() else {}
+        self.joined = bool(there) and there.get('state') != 'closed'  # the room of someone else: its name and its program stay
+        self.mine = not within and not (self.joined and there.get('pid') and processes.alive(there['pid']))
+
+    def known(self):
+        return bool(self.id) and bool(ID.fullmatch(self.id))
+
+    def tell(self, **task):
+        if not self.known():
+            return
+        over = task['state'] != 'running'
+        d = dict(id=self.id, tasks=[dict(task, id=self.task, title=self.title, on=self.on)])
+        if self.within:
+            d['within'] = self.within
+        elif self.name or not self.joined:
+            d['name'] = self.name or self.title
+        if self.kind and not over:
+            d['kind'] = self.kind
+        if self.mine:
+            d['pid'] = None if self.joined and over else os.getpid()
+        self.said = time.time()
+        try:
+            update(self.home, d)
+        except (OSError, ValueError):
+            pass
+
+    def output(self, data):
+        """A piece of what the command writes: "3/8" or "40%" in a line is the progress."""
+        lines = (self.half + data).replace(b'\r', b'\n').split(b'\n')
+        self.half, found = lines.pop()[-2000:], None
+        for raw in lines:
+            line = raw.decode('utf-8', 'replace').strip()
+            if line:
+                self.last = line
+        if self.last and lines and time.time() - self.said > 2:
+            for found in PROGRESS.finditer(self.last[-400:]):
+                pass
+            task = dict(state='running', detail=self.last[:200])
+            if found and (found[3] and float(found[3]) <= 100 or found[2] and 0 < int(found[2]) >= int(found[1])):
+                task['progress'] = found[0].replace(' ', '')
+            self.tell(**task)
+
+    def alive(self):
+        """A command may write nothing for a long time."""
+        if time.time() - self.said > 60:
+            self.tell(state='running')
+
+    def end(self, state, result):
+        self.tell(state=state, result=result)
+
+    def over(self, code, more=''):
+        last = self.half.decode('utf-8', 'replace').strip() or self.last
+        self.end('failed' if code or more else 'done', ' · '.join(x for x in (more, last[:200] or f'exit code {code}') if x))
+
+    def run(self, command):
+        """The command, here; its output goes through unchanged. Returns its exit code."""
+        self.tell(state='running', progress=None)
+        try:
+            program = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+        except OSError as e:
+            self.end('failed', f'Could not start: {e}')
+            print(e, file=sys.stderr)
+            return 127
+        try:
+            while True:
+                data = program.stdout.read(65536)
+                if not data:
+                    break
+                sys.stdout.buffer.write(data)
+                sys.stdout.buffer.flush()
+                self.output(data)
+            code = program.wait()
+        except KeyboardInterrupt:
+            program.terminate()
+            raise
+        self.over(code)
+        return code
 
 
 class _Lock:

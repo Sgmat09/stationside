@@ -44,7 +44,7 @@ Only `name` is worth always giving; everything else is optional, and an unknown 
 | `within` | Name of another source that already shows this session under the same id (`claude_code`): only the tasks and messages are taken from here. |
 
 A task: `id`, `title`, `progress` (0 to 1, or `"3/8"`, or `"40%"`), `detail`, `end` (`"16:30"`, or seconds since 1970; without it the
-engine works it out from the pace; milliseconds are understood too), `state` (`running`, `done`, `failed`), `result` (one sentence once finished), `log` (last lines, a list).
+engine works it out from the pace; milliseconds are understood too), `state` (`running`, `done`, `failed`), `result` (one sentence once finished), `log` (last lines, a list), `on` (name of the other computer where it runs, see REMOTE.md).
 A task `done` or `failed` is carried to the archives; it can then be removed from the file.
 
 A report not rewritten for ten minutes is shown idle, unless its `pid` is alive or it waits for the human. After a day (`sleep_after_hours`) the room goes dark; after
@@ -77,7 +77,8 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   can_compact,             // the window can shrink to the small corner view
   now, clock,              // seconds, "23:43"
   playing,                 // a full-screen program is in front: the page freezes to leave it the graphics card
-  settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here
+  settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here,
+                           // and computers: how many are linked (their addresses are never sent to the page)
   pc: { cpu, gpu, memory,  // 0 to 100; gpu may be null
         disks: [{ name, load, free, total }],   // "C:" or "sda"; 0 to 100: the share of the time it works. Empty when unknown (always, on macOS);
                                       // free, total: bytes, null when unknown
@@ -91,12 +92,15 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
             agents: [{ id, name, activity }],
             uses: { cpu, gpu, memory },   // 0 to 100: its program (`pid`) and all it started; gpu and memory may be null; uses is null when unknown.
                                           // On macOS, memory shared by several programs counts once each: a high estimate
-            tasks: [{ name, title, detail, progress, end, estimated, announced, late, cores, measure, why, color,
+            tasks: [{ name, title, on, detail, progress, end, estimated, announced, late, cores, measure, why, color,
                       steps: [[time, text]], log: [text] }] }],
   sleeping: [{ id, name, since }],
   done: [{ id, when, date, duration, room, room_name, title, result, ok }],      // most recent first
   messages: [{ id, from, to, text, date }],                                      // last ten minutes
   notes: [{ id, name, date, when, worked, error, text }],                        // left on the desk by the sessions that have finished (id: the room), most recent first
+  computers: [{ name, state,                                                     // the other computers of the human: "on", "off" (no answer), "paused", "unknown" (not asked yet)
+                cpu, memory, cores, used, why,                                   // 0 to 100 or null; cores lent, cores taken; why it does not answer
+                jobs: [{ id, title, room, cores, since }] }],                    // id: also the name of the task of the room that sent it
   hidden, notice }         // number of tasks left out; one sentence when something could not be read
 ```
 

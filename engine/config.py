@@ -1,6 +1,7 @@
 """Settings and files. settings.json (next to studio.py) overrides settings.example.json; every key is explained in docs/SETTINGS.md."""
 import json
 import os
+import re
 import time
 
 from .texts import t
@@ -40,10 +41,14 @@ def write_json(path, d):
             time.sleep(0.03)
 
 
+def path_of_settings():
+    return os.environ.get('STATIONSIDE_SETTINGS') or os.path.join(ROOT, 'settings.json')
+
+
 def load(path=None):
     """The settings, checked: a wrong value gives way to the default one and is told in `problems`."""
     default = read_json(os.path.join(ROOT, 'settings.example.json'), {})
-    path = path or os.environ.get('STATIONSIDE_SETTINGS') or os.path.join(ROOT, 'settings.json')
+    path = path or path_of_settings()
     mine = read_json(path)
     problems = []
     if mine is None:
@@ -55,12 +60,12 @@ def load(path=None):
         if k not in default:
             problems.append(t('Unknown setting in settings.json: {0}', k))
         elif isinstance(default[k], bool) and not isinstance(v, bool) or isinstance(default[k], str) and not isinstance(v, str) \
-                or isinstance(default[k], dict) and not isinstance(v, dict) \
+                or isinstance(default[k], (dict, list)) and not isinstance(v, type(default[k])) \
                 or k in LIMITS and (isinstance(v, bool) or not isinstance(v, (int, float)) or not LIMITS[k][0] <= v <= LIMITS[k][1]):
             problems.append(t('Wrong value for the setting {0}', k))
         else:
             s[k] = {**default[k], **v} if isinstance(v, dict) else v
-    for k, good in (('sound', _sound), ('sources', _switches), ('engine_room', _switches), ('window', ('app', 'browser', 'none').__contains__)):
+    for k, good in (('sound', _sound), ('sources', _switches), ('engine_room', _switches), ('window', ('app', 'browser', 'none').__contains__), ('computers', good_computers)):
         if not good(s[k]):
             problems.append(t('Wrong value for the setting {0}', k))
             s[k] = default[k]
@@ -77,13 +82,13 @@ def home(settings=None):
 
 
 FROM_THE_PAGE = ('language', 'title', 'badge', 'yellow_alert', 'red_alert', 'max_rooms', 'sleep_after_hours', 'archive_days', 'night_after_minutes',
-                 'away_after_minutes', 'sources', 'sound', 'engine_room', 'reserve_computer')
+                 'away_after_minutes', 'sources', 'sound', 'engine_room', 'reserve_computer', 'use_computers')  # never `computers`: programs run there
 
 
-def change(settings, values, path=None):
-    """Changes made in the window: checked, saved in settings.json (whose other keys stay as they are), then used at once."""
-    path = path or os.environ.get('STATIONSIDE_SETTINGS') or os.path.join(ROOT, 'settings.json')
-    if not isinstance(values, dict) or not values or any(k not in FROM_THE_PAGE for k in values):
+def change(settings, values, path=None, by_hand=False):
+    """Changes made in the window: checked, saved in settings.json (whose other keys stay as they are), then used at once. by_hand: by remote.py, from a terminal."""
+    path = path or path_of_settings()
+    if not isinstance(values, dict) or not values or any(k not in FROM_THE_PAGE for k in values if not (by_hand and k == 'computers')):
         raise ValueError(t('Unknown setting in settings.json: {0}', next(iter(values), '') if isinstance(values, dict) else ''))
     before = read_json(path)
     if before is None and os.path.exists(path):
@@ -110,6 +115,25 @@ def change(settings, values, path=None):
 
 def _switches(s):
     return all(isinstance(v, bool) for v in s.values())
+
+
+NAME = re.compile(r'[^\W_][\w .-]{0,29}')
+TARGET = re.compile(r'[A-Za-z0-9_][\w.@:%-]{0,199}')  # user@host, or a name of ~/.ssh/config; never an option
+PYTHON = re.compile(r'[A-Za-z0-9_/~][\w.:/\\~-]{0,199}')
+
+
+def good_computers(v):
+    """The other computers: [{name, ssh, python, cores}]."""
+    names = set()
+    for c in v:
+        if not isinstance(c, dict) or set(c) - {'name', 'ssh', 'python', 'cores'} or not all(isinstance(c.get(k, ''), str) for k in ('name', 'ssh', 'python')):
+            return False
+        cores, name = c.get('cores', 0), c.get('name', '').lower()
+        if not NAME.fullmatch(name) or name in names or not TARGET.fullmatch(c.get('ssh', '')) or c.get('python') and not PYTHON.fullmatch(c['python']) \
+                or isinstance(cores, bool) or not isinstance(cores, int) or not 0 <= cores <= 4096:
+            return False
+        names.add(name)
+    return True
 
 
 def _sound(s):

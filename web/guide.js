@@ -36,6 +36,7 @@ const GUIDE = (() => {
       [T('The reactor and the dials'), T('Processor, graphics card and memory: the needles show the reading, the reactor and the fans follow the load.'), 'montre=rien', '#machines'],
       [T('The spinning platters'), T('One platter per disk: the harder the disk works, the faster it spins. Below it, the room left.'), 'montre=rien&regime=charge', '#machines'],
       [T('The packets of light'), T('The network: blue ones are what the PC receives, orange ones what it sends. The more there are, the higher the traffic.'), 'montre=rien&regime=charge', '#machines'],
+      [T('The small station next door'), T('Another of your computers, linked in the settings: its shuttle fetches a computation above the room and brings the results back. Dark: it does not answer.'), 'montre=ordinateur&ordinateurs=1', '*'],
       [T('The crates up to the ceiling'), T('Memory is almost full: a mechanic holds up the stack. Fuller still, and the whole team joins in.'), 'evenement=memoire', '#machines'],
       [T('Time to relax'), T('The PC is quiet: table football, chess, naps, and the robots clean up or dance.'), 'regime=tranquille', '#cafe'],
       [T('The yellow alert'), T('The PC is busy. You choose the level that sets it off in the options.'), 'montre=rien&regime=charge', '*'],

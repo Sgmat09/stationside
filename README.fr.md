@@ -2,7 +2,7 @@
 
 **Regardez vos sessions d'IA travailler, dans une petite station spatiale en 3D.** Chaque session est une salle. Un développeur y est assis, avec un
 robot par assistant ; l'avancement de ses longs travaux est écrit au-dessus de la porte. Quand une session a besoin de vous, son développeur vient à
-votre bureau.
+votre bureau ; quand elle a fini, il y dépose une note.
 
 ![Le studio](docs/studio.jpg)
 
@@ -18,10 +18,13 @@ votre bureau.
 - **Un guide des animations** : bouton « Animations », en bas à droite. Chaque scène est jouée, avec ce qu'elle représente.
 - **Des notes sur votre bureau** : une session qui a fini en dépose une, avec ses derniers mots. Elle y reste jusqu'à ce que vous la regardiez.
 - **Les messages voyagent** : un développeur en porte un dans une autre salle ; de petits drones portent celui envoyé à plusieurs.
+- **Vos autres ordinateurs peuvent aider** : `remote.py` fait faire un long calcul par un autre de vos ordinateurs et en rapporte les résultats. Chacun est une petite station
+  voisine, avec sa navette. Éteint tant que vous n'en reliez pas : [docs/REMOTE.md](docs/REMOTE.md) (en anglais).
 - **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
 - **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.
 
-Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie jamais rien nulle part. Sa fenêtre
+Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie rien nulle part, sauf aux autres
+ordinateurs à vous que vous reliez vous-même, s'il y en a. Sa fenêtre
 s'ouvre dans un profil de navigateur à part, coupé du réseau et sans vos comptes ; seul Edge contacte encore Microsoft à son démarrage, comme pour toute
 fenêtre. (Avec `"window": "browser"`, c'est un onglet de votre navigateur habituel, qui se comporte comme d'habitude.)
 

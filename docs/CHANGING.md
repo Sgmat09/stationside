@@ -5,6 +5,7 @@
 ```
 studio.py            opens the window; --demo, --serve, --state
 report.py            the command to report            mcp_server.py   the same for MCP
+remote.py            sends a command to another computer: docs/REMOTE.md
 settings.example.json  defaults; yours in settings.json
 engine/              the engine (Python)
   sources/*.py       where sessions come from: one file per source
@@ -12,6 +13,7 @@ engine/              the engine (Python)
   server.py          the web server on 127.0.0.1, and the actions of the human
   reports.py         checks and merges reports        config.py   settings and files
   processes.py       running programs                 machine.py  load, night, absence
+  computers.py       talking to the other computers   relay.py    what runs on them, sent through SSH
   window.py          the window                       reserve.py  “I'm using the computer”
   texts.py, lang/    texts of the engine
 web/                 the page: plain scripts, loaded in the order of index.html
@@ -24,6 +26,7 @@ web/                 the page: plain scripts, loaded in the order of index.html
   alerte.js          yellow and red alerts            drones.js     messages sent to several
   gourmande.js       the session that uses the most   guide.js, guide.css   the guide of the animations
   notes.js           the notes left on your desk by the sessions that have finished
+  annexe.js          the other computers: small stations next door, and their shuttle
   dehors.js          space around the station         exemple.js    the made-up sessions of the demo
   sounds.js          sounds                           options.js, options.css   the options panel
   studio.css         the look of labels and panels

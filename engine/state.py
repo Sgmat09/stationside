@@ -7,7 +7,7 @@ import threading
 import time
 import zlib
 
-from . import config, processes, texts
+from . import computers, config, processes, texts
 from .machine import Machine
 from .reserve import Reserve
 from .texts import duration, t
@@ -41,7 +41,7 @@ def complete(s, now):
         raise ValueError(f'unknown state: {out["state"]}')
     out['agents'] = [{**dict(id=str(i), name='Agent', activity=''), **a} for i, a in enumerate(s.get('agents') or [])]
     out['messages'] = [{**dict(id=f'{s["id"]}-{i}', to='', text='', date=updated), **m} for i, m in enumerate(s.get('messages') or [])]
-    out['tasks'] = [{**dict(id=str(i), title=x.get('id') or 'Task', state='running', progress=None, count=None, detail='', end=None, end_said=str(x.get('end') or ''), result='', log=[], updated=updated), **x}
+    out['tasks'] = [{**dict(id=str(i), title=x.get('id') or 'Task', state='running', progress=None, count=None, detail='', end=None, end_said=str(x.get('end') or ''), result='', on='', log=[], updated=updated), **x}
                     for i, x in enumerate(s.get('tasks') or [])]
     return out
 
@@ -125,6 +125,9 @@ class Engine:
         self.reserve = Reserve(home, bool(settings['reserve_computer']))
         self.window, self.trouble, self.last, self.kinds, self.sent = None, {}, {}, {}, {}
         self.processes, self.watch, self.busy, self.full_at, self.saved = {}, processes.Watch(), {}, 0, {}
+        self.asked_at = time.time  # when the page last asked: said by the loop
+        self.computers = computers.Computers(lambda: time.time() - self.asked_at() < 20)
+        self.settings_date = self.date_of_settings()
         self.load_sources()
 
     def load_sources(self):
@@ -205,9 +208,24 @@ class Engine:
         if self.reserve.available and self.keep:
             self.attempt('reserve', lambda: self.reserve.apply(now, roots, self.processes))
         self.attempt('computer', lambda: self.machine.measure(now))
+        self.attempt('settings', self.read_computers)
         state = self.compose(now, sessions)
         self.save()
         return state
+
+    @staticmethod
+    def date_of_settings():
+        try:
+            return os.path.getmtime(config.path_of_settings())
+        except OSError:
+            return 0
+
+    def read_computers(self):
+        """remote.py adds and removes computers while the window is open."""
+        date = self.date_of_settings()
+        if date != self.settings_date:
+            self.settings_date, new = date, config.load()
+            self.settings.update(computers=new['computers'], use_computers=new['use_computers'])
 
     # The state ---------------------------------------------------------------------------------------------------------
 
@@ -220,6 +238,12 @@ class Engine:
                 rooms[i] = room
             else:
                 del sessions[i]
+        sent = {}
+        for r in rooms.values():
+            for x in r['tasks']:
+                if x['on']:
+                    sent.setdefault(x['on'], set()).add(x['name'])
+        self.computers.news(sent)
         self.attempt('notes', lambda: self.take_notes(now, sessions, rooms))
         for i in [i for i in self.kinds if i not in rooms]:
             del self.kinds[i]
@@ -242,11 +266,11 @@ class Engine:
                     settings=self.public_settings(),
                     pc=dict(pc, heaviest=self.machine.shares.heaviest(lit), back=back, **self.reserve.state(now)), rooms=[rooms[i] for i in self.in_order(lit)],
                     sleeping=[dict(id=i, name=rooms[i]['name'], since=rooms[i]['since']) for i in sorted(rooms, key=lambda i: -since[i]) if i not in lit],
-                    done=self.done(now), messages=self.messages(now, sessions), notes=self.shown_notes(now, rooms), hidden=0, notice=self.notice())
+                    done=self.done(now), messages=self.messages(now, sessions), notes=self.shown_notes(now, rooms), computers=self.attempt('computers', lambda: self.computers.state(self.settings, now)) or [], hidden=0, notice=self.notice())
 
     def public_settings(self):
-        shown = {k: v for k, v in self.settings.items() if k not in ('home', 'port', 'window', 'problems')}
-        return dict(shown, languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt')
+        shown = {k: v for k, v in self.settings.items() if k not in ('home', 'port', 'window', 'problems', 'computers')}  # an address is not to be shown
+        return dict(shown, computers=len(self.settings['computers']), languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt')
 
     def room(self, now, x):
         i, state = x['id'], x['state']
@@ -257,7 +281,7 @@ class Engine:
                 self.archive(now, x, y)
         if state == 'idle' and seen >= 2 and not tasks:  # a program goes on after the session has stopped talking
             state = 'running'
-            tasks.append(dict(name='#programs', title=t('Program running'), detail='', progress=None, end='', estimated=False, announced='', late=False,
+            tasks.append(dict(name='#programs', title=t('Program running'), detail='', progress=None, end='', estimated=False, announced='', late=False, on='',
                               cores=round(cores, 1), measure='', why=t('Started by this session'), color='good', steps=[], log=[]))
         kind, held = self.kinds.get(i, ('', 0))
         new = x.get('kind', '') if state in ('working', 'running') or x.get('kind') == 'push' else ''
@@ -276,7 +300,7 @@ class Engine:
         late = bool(given and not over and now > given + 60)
         end = seen if late or not given else given
         why = t('Nothing new for {0}', duration(now - x['updated'])) if x.get('silent') else ''
-        return dict(name=y['id'], title=y['title'], detail=y['detail'], progress=p, end=clock(end, now) if end and not over else '', estimated=bool(end and end != given),
+        return dict(name=y['id'], title=y['title'], on=y['on'], detail=y['detail'], progress=p, end=clock(end, now) if end and not over else '', estimated=bool(end and end != given),
                     announced=clock(given, now) if given and end != given else '', late=late, cores=round(cores, 1),
                     measure=t('Step {0} of {1}', *y['count']) if y.get('count') else '', why=why, color='alert' if x.get('silent') else 'waiting' if late else 'good',
                     steps=[[time.strftime('%H:%M', time.localtime(q)), s] for q, s in m['steps'][-10:]], log=y.get('log', []))
@@ -408,6 +432,7 @@ class Engine:
                     pass  # next time
 
     def close(self):
+        self.computers.close()
         self.reserve.close()
         self.save()
 
@@ -419,6 +444,7 @@ class Loop(threading.Thread):
         super().__init__(daemon=True, name='engine')
         self.engine, self.wake, self.stopped = engine, threading.Event(), False
         self.ready, self.state, self.read_at, self.asked = threading.Condition(), None, 0, time.time()
+        engine.asked_at = lambda: self.asked
         self.work = threading.RLock()  # an action of the page and a reading never mix
 
     def run(self):

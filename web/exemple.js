@@ -7,10 +7,11 @@
 //   genre=compile|essais|simule|jeu|images|envoi   every room at the same work; genre=tous: one per room
 //   evenement=fini|fini-grand|rate|rate-grand|memoire|memoire-grand   after EVENEMENT_A seconds; several, separated by commas
 //   annonce=1 (to all the other rooms) · annonce=3 (to three)   at the same moment, one drone to each
-//   montre=rien|agents|attend|repond|reserve|message|fini|note   a single little story, for the guide of the animations
+//   montre=rien|agents|attend|repond|reserve|message|fini|note|ordinateur   a single little story, for the guide of the animations
 //   scenario=tout                          everything, one after the other, in four minutes
 //   amenagement=0 to 7                     every room furnished the same (0 office · 1 corner · 2 shared · 3 lounge · 4 workshop · 5 reading · 6 cockpit · 7 garden)
 //   vitrine=<room>|*                       only that room, or the whole station, without the bars and buttons (the guide shows it so)
+//   ordinateurs=1 to 4                     the other computers linked, moored behind the station
 //   salles=0 to 12 · eteintes=0 (no sleeping session) · avance=seconds · fige=1 (a still picture) · fiche=%23machines
 'use strict';
 const ETAT_EXEMPLE = {
@@ -48,8 +49,13 @@ const ETAT_EXEMPLE = {
     { id: 'f2', quand: '17:29', jours: 0, session: 'analysis', titre: 'Forecast over 14 months', resultat: 'Error margin: 2.2%', bon: true },
     { id: 'f1', quand: '11:05', jours: 2, session: 'research', titre: 'Literature review', resultat: '24 sources compared', bon: true } ],
   notes: [{ id: 'assistant', nom: 'General assistant', date: 1, quand: '17:33', duree: '38 min', erreur: false, texte: 'The three posters are ready, in both languages.' }],
-  messages: []
+  messages: [], ordinateurs: []
 };
+// The other computer, only shown by ordinateurs=1 to 4 (or by the guide)
+const ORDINATEURS_EXEMPLE = [{ nom: 'Tower', etat: 'ouvert', processeur: 12, memoire: 31, coeurs: 16, pris: 0, taches: [] },
+  { nom: 'Old laptop', etat: 'eteint', processeur: null, memoire: null, coeurs: 0, pris: 0, pourquoi: 'No answer: off, asleep, or not on this network.', taches: [] },
+  { nom: 'Server', etat: 'ouvert', processeur: 88, memoire: 64, coeurs: 32, pris: 24, taches: [{ id: 'forecast', titre: 'Forecast over three years', session: 'analysis', coeurs: 16, depuis: '2 h 45' }, { id: 'app-tests', titre: 'Test suite', session: 'mobile', coeurs: 8, depuis: '8 min' }] },
+  { nom: 'Mini', etat: 'pause', processeur: null, memoire: null, coeurs: 0, pris: 0, taches: [] }];
 // What the example makes happen, in a loop (seconds), to show every movement.
 const SCENARIO = { duree: 90, faits: [
   { a: 4,  fait: 'message', de: 'mobile', vers: 'analysis', texte: 'Are your sales figures final?' },
@@ -85,7 +91,7 @@ const GENRES_EXEMPLE = [['compile', 'Builds the app'], ['simule', 'Simulates the
 const DEMONSTRATIONS = {
   note: [{ a: 1, fait: 'repos', session: 'website', note: 'The three mockups are ready. The third one is the easiest to read.' }],
   rien: [], agents: [1, 4, 8].map((a, i) => ({ a, fait: 'agent_arrive', session: 'analysis', agent: { id: 'g' + i, nom: 'helper', geste: 'Writes the code' } })).concat({ a: 34, fait: 'agent_part', session: 'analysis', agent: 'g0' }),
-  attend: [{ a: 1, fait: 'attend', session: 'website' }], repond: [{ a: 4, fait: 'repond', session: 'translation' }], reserve: [{ a: 2, fait: 'pc_reserve', oui: true }],
+  attend: [{ a: 1, fait: 'attend', session: 'website' }], repond: [{ a: 4, fait: 'repond', session: 'translation' }], ordinateur: [{ a: 1.5, fait: 'envoie', session: 'website' }, { a: 17, fait: 'revient', session: 'website' }], reserve: [{ a: 2, fait: 'pc_reserve', oui: true }],
   message: [{ a: 1, fait: 'message', de: 'mobile', vers: 'analysis', texte: 'Are your sales figures final?' }], fini: [{ a: 1, fait: 'fini', session: 'website', titre: 'Three home page mockups', resultat: 'Chosen: the third one' }] };
 const RETOUR_A = 4, EVENEMENT_A = 3;
 // The texts above stay in English here; those of web/lang/<code>.json take their place when the page reads them
@@ -95,6 +101,7 @@ const EXEMPLE = (() => {
   if (n >= 0) depart.sessions = Array.from({ length: Math.min(n, 12) }, (_, i) => { const b = ETAT_EXEMPLE.sessions, c = structuredClone(b[i % b.length]); if (i >= b.length) c.id += '-' + Math.floor(i / b.length + 1); return c; });
   for (const f of depart.finis) { f.date = new Date((maintenant - f.jours * 86400) * 1000).setHours(...f.quand.split(':'), 0, 0) / 1000; f.sessionNom = (ETAT_EXEMPLE.sessions.find(s => s.id === f.session) || {}).nom || ''; }
   if (AMENAGEMENTS[Q.get('amenagement')]) AMENAGEMENTS.splice(0, AMENAGEMENTS.length, AMENAGEMENTS[Q.get('amenagement')]);   // a single one chosen: every room has it
+  depart.ordinateurs = structuredClone(ORDINATEURS_EXEMPLE.slice(0, parseInt(Q.get('ordinateurs')) || 0));
   if (Q.get('eteintes') === '0') depart.eteintes = [];
   const usage = (e, r) => { e.pc.regime = r; const [p, c, m, C, D, recu, envoye] = USAGES[r]; Object.assign(e.pc, { processeur: p, carte: c, memoire: m, disques: e.pc.disques.map((d, i) => ({ ...d, part: i ? D : C })), reseau: { recu, envoye } }); }, dorment = e => { for (const s of e.sessions) if (s.etat !== 'attend') Object.assign(s, { etat: 'repos', geste: '', genre: '', agents: [], travaux: [] }); };
   const auTravail = (e, quoi) => e.sessions.forEach((s, i) => { const [genre, geste] = GENRES_EXEMPLE.find(g => g[0] === quoi) || GENRES_EXEMPLE[i % GENRES_EXEMPLE.length], vite = genre === 'images' || genre === 'envoi'; Object.assign(s, { genre, geste, question: '', etat: vite ? 'travail' : 'calcul' });
@@ -123,7 +130,9 @@ const EXEMPLE = (() => {
     if (f.fait === 'retour') { Object.assign(e.pc, { present: true, nuit: false, retour: { id: 'r' + tour, absence: '1 h 20', finis: 2, rates: 0, attendent: 1 } }); return; }
     const s = e.sessions.find(q => q.id === (f.session || f.de)), regle = (etat, geste) => Object.assign(s, { etat, geste, depuis: '1 min', question: '' });
     if (f.fait === 'pc_reserve') { if (!main) reserver(f.oui, '01:00'); return; }
-    if (!s) return;
+    if (!s) return; const tour0 = e.ordinateurs[0];
+    if (f.fait === 'envoie' && tour0) { s.travaux.unshift({ nom: 'loin', titre: 'Every screen size', fraction: .05, fin: '00:10', coeurs: 0, ailleurs: tour0.nom, mesure: '', pourquoi: '', couleur: 'bon', etapes: [], journal: [] }); Object.assign(tour0, { processeur: 82, pris: 16, taches: [{ id: 'loin', titre: 'Every screen size', session: s.id, coeurs: 16, depuis: '1 min' }] }); return; }
+    if (f.fait === 'revient' && tour0) { s.travaux = s.travaux.filter(w => w.nom !== 'loin'); Object.assign(tour0, { processeur: 9, pris: 0, taches: [] }); return; }
     if (f.fait === 'message') e.messages.push({ id: 'm' + tour + '-' + f.a, de: f.de, vers: f.vers, texte: f.texte, date: maintenant + t });
     else if (f.fait === 'agent_arrive') s.agents.push({ ...f.agent });
     else if (f.fait === 'agent_part') s.agents = s.agents.filter(a => a.id !== f.agent);

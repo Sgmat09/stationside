@@ -34,5 +34,7 @@
     "space": true,
     "network": true
   },
-  "reserve_computer": false
+  "reserve_computer": false,
+  "computers": [],
+  "use_computers": true
 }

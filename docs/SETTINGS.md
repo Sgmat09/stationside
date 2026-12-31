@@ -20,6 +20,8 @@ The gear button of the window changes most of them. By hand: create `settings.js
 | `sound` | off, `0.5` | `on`, `volume` (0 to 1), then what is heard: `alerts`, `waiting`, `finished`, `messages`, `arrivals`, `ambience` (a low hum, off) |
 | `engine_room` | all `true` | What the engine room shows: `processor`, `graphics`, `memory`, `disks`, `space` (what is left on the disks), `network` |
 | `reserve_computer` | `false` | Windows only: the button “I'm using the computer”. While you use it, the programs started by the sessions run slower, then get their speed back. Nothing is stopped. |
+| `computers` | `[]` | Your other computers: `[{"name": "Tower", "ssh": "alex@192.168.1.20", "cores": 8, "python": "python3"}]`. Written by `python remote.py add`; never changed by the window. See [REMOTE.md](REMOTE.md) |
+| `use_computers` | `true` | `false`: nothing is sent to them any more, everything runs here |
 
 Environment variables: `STATIONSIDE_HOME` (instead of `home`), `STATIONSIDE_SETTINGS` (another settings file), `STATIONSIDE_ID` (id used by `report.py` and
-`mcp_server.py`), `STATIONSIDE_DEBUG=1` (errors are shown instead of being put aside).
+`mcp_server.py`), `STATIONSIDE_DEBUG=1` (errors are shown instead of being put aside), `STATIONSIDE_SSH` (the program used by `remote.py` instead of `ssh`).
