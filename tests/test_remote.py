@@ -280,6 +280,13 @@ class Remote(unittest.TestCase):
         code, _, said = self.remote('add', 'Box', 'nopython')
         self.assertEqual(code, 2)
         self.assertIn('Python', said)
+        code, _, said = self.remote('add', 'Box', 'limited')  # it answers: never say that it is off
+        self.assertEqual(code, 2)
+        self.assertIn('limited to one program', said)
+        with self.assertRaises(computers.Unreachable) as e:
+            self.ask('status', host='limited')
+        self.assertIn('lets us in', computers.cause(str(e.exception)))
+        self.assertIn('without spaces', self.remote('add', 'Box', 'there', '--python', 'C:/Program Files/Python313/python.exe')[2])
         self.assertEqual(self.remote('add', 'Box', 'me@there', '--cores', '2')[0], 0)
         self.assertEqual(config.read_json(self.settings)['computers'], [dict(name='Box', ssh='me@there', cores=2, python='python3')])
         self.assertEqual(self.remote('add', 'box', 'there')[0], 2)

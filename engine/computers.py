@@ -14,6 +14,7 @@ from .texts import duration, t
 
 FROZEN = 60               # seconds without a single byte: that connection is cut (ssh may hang before its own delays apply)
 SEEN, UNSEEN, LOST = 15, 60, 90  # seconds between two looks: somebody watches the window, nobody does, it does not answer
+NO_PYTHON = 'Python did not start there: '  # known by cause()
 MOST = 4                  # shown in the window
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
@@ -66,11 +67,12 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
         p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     except OSError as e:
         raise Unreachable(f'ssh: {e.strerror or e}')
-    moved, over, said = [time.monotonic(), frozen], threading.Event(), []
+    moved, over, said, cut = [time.monotonic(), frozen], threading.Event(), [], threading.Event()
 
     def watch():
         while not over.wait(1):
             if time.monotonic() - moved[0] > moved[1]:
+                cut.set()
                 try:
                     p.kill()
                 except OSError:
@@ -102,11 +104,15 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
             try:
                 p.wait(3)
             except subprocess.TimeoutExpired:
+                cut.set()
                 p.kill()
             listener.join(3)
             words = b''.join(said).decode('utf-8', 'replace').strip().splitlines()
-            e = Unreachable(next((w.strip() for w in reversed(words) if w.strip()), '') or 'no answer')
-            e.refused = p.returncode == 255  # the code ssh keeps for itself
+            why = next((w.strip() for w in reversed(words) if w.strip()), '')
+            if p.returncode != 255 and not cut.is_set():  # 255: the code ssh keeps for itself. Any other: we did get in
+                why = NO_PYTHON + (why or 'it said nothing; is this key limited to one program there?')
+            e = Unreachable(why or 'no answer')
+            e.refused = p.returncode == 255
             raise e
         try:
             r = json.loads(l[len(mark):])
@@ -154,9 +160,11 @@ def ask(computer, what, body=None, into=None, frozen=FROZEN, **q):
 
 def cause(why):
     """What SSH said, in plain words and without any address: this goes to the page."""
+    if why.startswith(NO_PYTHON):
+        return t('It lets us in, but Python does not start there: not installed, or a key limited to one program.')
     for words, text in ((r'timed out|no route|unreachable|no answer', t('No answer: off, asleep, or not on this network.')), (r'refused', t('Its SSH server does not run.')),
                         (r'permission denied', t('It does not let us in: the key is not accepted.')), (r'resolve hostname', t('Its name is not known on this network.')),
-                        (r'host key', t('Its fingerprint is unknown or has changed.')), (r'not found|not recognized', t('Python was not found there.'))):
+                        (r'host key', t('Its fingerprint is unknown or has changed.'))):
         if re.search(words, why, re.I):
             return text
     return ''

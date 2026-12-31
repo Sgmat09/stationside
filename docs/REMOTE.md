@@ -30,6 +30,7 @@ ssh alex@192.168.1.20                  (answer yes, after checking the fingerpri
 
 Add the content of `~/.ssh/id_ed25519.pub` to the file `~/.ssh/authorized_keys` of that account on the other computer (on Linux and Mac, `ssh-copy-id alex@192.168.1.20` does it;
 on Windows, for an administrator account, the file is `C:\ProgramData\ssh\administrators_authorized_keys`). `ssh alex@192.168.1.20` must now enter without a question.
+That key must be allowed to run any command: one limited to a single program (`ForceCommand`, `command=`) is not enough.
 
 **3. Link it**, under the name you want to see:
 
@@ -37,7 +38,7 @@ on Windows, for an administrator account, the file is `C:\ProgramData\ssh\admini
 python remote.py add tower alex@192.168.1.20
 ```
 
-`--cores 8` lends eight cores (without it, all but two). As many computers as you want; the window shows the first four. `python remote.py check` tells whether they answer,
+If Python is not found there, give its path with `--python`, without spaces: on Windows, `C:/PROGRA~1/Python313/python.exe`. `--cores 8` lends eight cores (without it, all but two). As many computers as you want; the window shows the first four. `python remote.py check` tells whether they answer,
 `python remote.py remove tower` takes away the link and what was put there. To stop using them for a while: the options of the window, or `"use_computers": false`.
 
 ## Send a job

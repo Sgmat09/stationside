@@ -411,6 +411,8 @@ def add(o):
     if o.cores:
         c['cores'] = o.cores
     tried, path = [o.python] if o.python else ['python3', 'python', 'py'], config.path_of_settings()
+    if o.python and not config.PYTHON.fullmatch(o.python):
+        raise Wrong('--python takes a path without spaces; on Windows, the short one: C:/PROGRA~1/Python313/python.exe')
     if not config.good_computers([dict(c, python=tried[0])]):
         raise Wrong('a name is made of letters, digits, spaces, . _ -; an address looks like alex@192.168.1.20 or is a name of ~/.ssh/config')
     settings = config.load()
@@ -427,7 +429,7 @@ def add(o):
                 raise Wrong(f'{o.address} does not let us in: {e}\nFirst make “ssh {o.address}” work by hand without a password (docs/REMOTE.md).')
             why = e
     else:
-        raise Wrong(f'{o.address} answers, but Python 3.9 or later was not found there: {why}\nInstall it, or give its full path with --python.')
+        raise Wrong(f'{o.address} lets us in, but: {why}\nInstall Python 3.9 or later there, or give its full path with --python. The key must be allowed to run any command.')
     c['python'] = program
     config.change(settings, dict(computers=[*settings['computers'], c], use_computers=True), path, by_hand=True)
     print(f'{o.name} is linked: {s["system"]}, {s["cores"]} cores lent. Try: python remote.py run --on {o.name} --send . -- python --version')

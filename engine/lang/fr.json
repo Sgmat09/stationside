@@ -94,5 +94,5 @@
  "It does not let us in: the key is not accepted.": "Il refuse l’entrée : la clé n’est pas acceptée.",
  "Its name is not known on this network.": "Son nom est inconnu sur ce réseau.",
  "Its fingerprint is unknown or has changed.": "Son empreinte est inconnue ou a changé.",
- "Python was not found there.": "Python n’y a pas été trouvé."
+ "It lets us in, but Python does not start there: not installed, or a key limited to one program.": "Il nous laisse entrer, mais Python n’y démarre pas : pas installé, ou clé limitée à un seul programme."
 }
