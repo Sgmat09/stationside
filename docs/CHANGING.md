@@ -25,6 +25,7 @@ web/                 the page: plain scripts, loaded in the order of index.html
   ambiances.js       rest, night, rush, heat          moments.js    tasks done or failed, memory full, you leaving and coming back
   alerte.js          yellow and red alerts            drones.js     messages sent to several
   gourmande.js       the session that uses the most   guide.js, guide.css   the guide of the animations
+  portes.js          the doors: colour, logo and word of each room
   notes.js           the notes left on your desk by the sessions that have finished
   annexe.js          the other computers: small stations next door, and their shuttle
   dehors.js          space around the station         exemple.js    the made-up sessions of the demo

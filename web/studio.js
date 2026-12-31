@@ -141,7 +141,7 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 const FS_FORME = COMMUN + `
 in vec3 vP; in vec3 vN; in vec3 vL; flat in vec3 vH; in vec3 vNL; flat in vec4 vC; flat in vec4 vX;
 uniform vec3 uSol; uniform vec3 uOeil; uniform float uTemps; uniform float uDyn; uniform float uVerre;
-uniform mat4 uOmbre; uniform sampler2DShadow uCarteS; uniform sampler2DShadow uCarteD; uniform sampler2D uLum,uLum2; uniform vec4 uLumR; uniform vec3 uTeinte,uFonds; uniform float uTexel;
+uniform mat4 uOmbre; uniform sampler2DShadow uCarteS; uniform sampler2DShadow uCarteD; uniform sampler2D uLum,uLum2; uniform vec4 uLumR; uniform vec3 uTeinte,uFonds; uniform float uTexel; uniform highp sampler2DArray uPortes;
 out vec4 sortie;
 float ombre(sampler2DShadow s, vec3 q, float r, float g){
   float a=0.; float ang=g*6.2831; mat2 R=mat2(cos(ang),sin(ang),-sin(ang),cos(ang));
@@ -212,6 +212,9 @@ void main(){
     vec2 u=vP.xz/.68, c=floor(u), f=abs(fract(u)-.5); alb=mix(alb,vec3(.80,.78,.72),mod(c.x+c.y,2.)*.55); alb*=.96+.06*h21(c); alb*=1.-.28*smoothstep(.482,.496,max(f.x,f.y)); gloss=.6; }
   else if(mat==15){ // grass
     vec2 c=floor(vP.xz*vec2(26.,17.)); float r=h21(c); alb*=.80+.34*r+.10*sin(vP.x*1.9)*sin(vP.z*2.3); alb=mix(alb,vec3(.75,.72,.35),step(.985,h21(floor(vP.xz*9.)))*.7); }
+  else if(mat==16){ // painted door (portes.js): p1 = picture + how much it shows, p2 = side of the leaf; it slides into the wall, its picture with it
+    float X=p2*(vH.x+p2*vL.x), sens=vNL.z<0.?-1.:1.; vec2 q=vec2(sens*X/1.32+.5,1.-(vL.y+vH.y)/1.9); vec4 im=texture(uPortes,vec3(q,floor(p1))); vec4 nu=texture(uPortes,vec3(q,0.));
+    if(abs(vNL.z)>.8){ float m=im.r*fract(p1)/.9; alb*=1.-.42*nu.g; alb*=1.+.10*nu.b; alb=mix(alb,vec3(.93,.95,.97),m); em=m*.30; } gloss=.35; }
   // lighting
   vec4 o=uOmbre*vec4(vP+N*.035,1.); vec3 q=o.xyz*.5+.5; q.z-=.0012; float g=h21(gl_FragCoord.xy*.71+.5);
   float ndl=max(dot(N,uSol),0.); float s=1.; if(ndl>0.){ s=ombre(uCarteS,q,uTexel,g); if(uDyn>.5) s*=mix(1.,ombre(uCarteD,q,uTexel*.6,g),.75); }
@@ -354,8 +357,8 @@ function videPassages() { if (LUM.p && LUM.j1 >= LUM.j0) LUM.p.fill(0, LUM.j0*LU
 function envoiePassages() { if (!LUM.p || LUM.j1 < LUM.j0) return; const n = LUM.j1-LUM.j0+1; gl.bindTexture(gl.TEXTURE_2D, LUM.tex2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, LUM.j0, LUM.l, n, gl.RGBA, gl.UNSIGNED_BYTE, LUM.p, LUM.j0*LUM.l*4); if (!passages) { LUM.j0 = 0; LUM.j1 = -1; } }
 
 // ───────────────────────── Rendering ─────────────────────────
-const decor = new Dessin(), vivant = new Dessin(), vitres = new Dessin(), glaces = new Dessin();
-const eDecor = new Envoi(), eVivant = new Envoi(), eGlaces = new Envoi(), eVitres = new Envoi();
+const decor = new Dessin(), vivant = new Dessin(), vitres = new Dessin();
+const eDecor = new Envoi(), eVivant = new Envoi(), eVitres = new Envoi();
 const halos = [], taches = []; const MAX_HALOS = 1600; let bHalo = gl.createBuffer(), vHalo = gl.createVertexArray(), dHalo = new Float32Array(8*MAX_HALOS);
 gl.bindVertexArray(vHalo); gl.bindBuffer(gl.ARRAY_BUFFER, bHalo); gl.bufferData(gl.ARRAY_BUFFER, dHalo.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i*16); gl.vertexAttribDivisor(i, 1); }
 let bSol = gl.createBuffer(), vSol = gl.createVertexArray(), dSol = new Float32Array(4*4000);
@@ -369,7 +372,7 @@ function majTeinte() { for (let i = 0; i < 3; i++) { TEINTE[i] = mel(1, NUIT[i],
 function ambiance(u) { texte(3, LUM.tex2); gl.uniform1i(u.uLum2, 3); gl.uniform4f(u.uLumR, LUM.x, LUM.z, LUM.pas/LUM.l, LUM.pas/LUM.h); gl.uniform3fv(u.uTeinte, TEINTE); gl.uniform3fv(u.uFonds, FONDS); }
 function reglesForme(dyn, t) {
   const { p, u } = P_FORME; gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, cam.VP); gl.uniformMatrix4fv(u.uOmbre, false, OMB); gl.uniform3fv(u.uSol, SOL); gl.uniform3fv(u.uOeil, cam.E); gl.uniform1f(u.uTemps, t); gl.uniform1f(u.uDyn, dyn); gl.uniform1f(u.uVerre, 0); gl.uniform1f(u.uTexel, .11/tailleOmbre);
-  texte(0, omS.x); texte(1, omD.x); texte(2, LUM.tex); gl.uniform1i(u.uCarteS, 0); gl.uniform1i(u.uCarteD, 1); gl.uniform1i(u.uLum, 2); ambiance(u);
+  texte(0, omS.x); texte(1, omD.x); texte(2, LUM.tex); gl.uniform1i(u.uCarteS, 0); gl.uniform1i(u.uCarteD, 1); gl.uniform1i(u.uLum, 2); ambiance(u); PORTES.branche(u.uPortes);
 }
 function rendDecor() {
   nbDecor++; const c = cib;
@@ -401,7 +404,7 @@ function rendImage(t) {
   const passe = (liste) => { const nb = Math.min(liste.length/8, MAX_HALOS); if (!nb) return; dHalo.set(nb*8 === liste.length ? liste : liste.slice(0, nb*8)); const q = P_HALO; gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, cam.VP); gl.uniform3fv(q.u.uR, cam.R); gl.uniform3fv(q.u.uU, cam.U); gl.uniform3fv(q.u.uOeil, cam.E); gl.bindBuffer(gl.ARRAY_BUFFER, bHalo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dHalo, 0, nb*8); gl.bindVertexArray(vHalo); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); };
   const contacts = []; for (const [x, z, y, r] of taches) contacts.push(x, y + .005, z, r || .42, 0, 0, 0, -.42); passe(contacts);
   gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); reglesForme(1, t); eVivant.dessine();
-  gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(P_FORME.u.uVerre, 1); eVitres.dessine(); eGlaces.charge(glaces, gl.DYNAMIC_DRAW); eGlaces.dessine();
+  gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(P_FORME.u.uVerre, 1); eVitres.dessine();
   gl.disable(gl.CULL_FACE); grains.dessine(); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); passe(halos); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
 }
 
@@ -615,7 +618,7 @@ function murs(s) {
   if (s.amb) for (const [a, b, h] of s.haut ? [[.09, 1.13, 2.33], [1.13, 2.08, 1.33], [2.08, PROF-.18, .49]] : [[.18, 1.48, .84], [1.48, PROF-.18, .49]]) { D.boite(M, .092, 0, (a+b)/2, .03, h, b-a, .008, cm); D.boite(M, .100, 0, (a+b)/2, .03, Math.min(h-.1, .62), b-a, .008, nuance(A, .92)); }   // the visible partition also takes the wall colour
   // door frame + two sliding leaves
   const zp = s.haut ? p-ep/2 : ep/2; for (const k of [-1, 1]) D.boite(M, px+k*(dl+.05), 0, zp, .13, 2.0, .24, .03, 0x5c6c80); D.boite(M, px, 1.92, zp, dl*2+.23, .16, .26, .04, 0x5c6c80);
-  const po = { x: s.x+px, z: s.z+zp, dl, o: 0, hs: s.haut ? .40 : .80, ht: 1.90, salle: s }; portes.push(po); s.p2 = po;
+  const po = { x: s.x+px, z: s.z+zp, dl, o: 0, hs: 1.90, salle: s }; portes.push(po); s.p2 = po;
   voyants.push({ m: TR(M, px, 2.0, zp+.135), l: .62, h: .045, p: .02, salle: s, genre: 'porte' }); voyants.push({ m: TR(M, px, 2.085, zp), l: .62, h: .02, p: .10, salle: s, genre: 'porte' });
   const zl = s.haut ? p-ep/2 : p-ep/2; if (s.haut) for (const [x0, x1] of [[.1, px-dl-.15], [px+dl+.15, l-.1]]) voyants.push({ m: TR(M, (x0+x1)/2, .44, zl), l: x1-x0, h: .025, p: .07, salle: s, genre: 'bord' }); else voyants.push({ m: TR(M, l/2, .44, zl), l: l-.2, h: .025, p: .07, salle: s, genre: 'bord' });
 }
@@ -635,7 +638,7 @@ function mursPont() {
   mur(ma.x, z0, x1, z0, H, cm); { const [a, b, y0, y1] = [x0+1.1, x0+3.3, .62, 1.26]; for (const [u, v, bas, haut] of [[x0, a, 0, H], [b, xp, 0, H], [a, b, 0, y0], [a, b, y1, H]]) D.boite(ID, (u+v)/2, bas, z0, v-u, haut-bas, MUR, .012, cq); D.boite(ID, (x0+xp)/2, H, z0, xp-x0+.05, .07, MUR+.05, .025, COUL.coupe); obstacle(x0, z0-.08, xp, z0+.08); for (const [x, y, l, h] of [[(a+b)/2, y0-.05, b-a+.14, .08], [(a+b)/2, y1-.03, b-a+.14, .08], [a-.03, y0-.05, .08, y1-y0+.1], [b+.03, y0-.05, .08, y1-y0+.1]]) D.boite(ID, x, y, z0+.02, l, h, MUR+.10, .03, 0x5c6c80); vitres.boite(ID, (a+b)/2, y0, z0, b-a, y1-y0, .02, .005, 0x9fd0ff, { e: .10, p1: 1 }); }
   for (const x of [x0, x1]) for (const [a, b, h] of [[z0, F, H], [F, C, .9], [C, z1, .46]]) mur(x, a, x, b, h, x === x0 ? cq : cm); mur(xp, z1-MUR/2, xq, z1-MUR/2, .36, COUL.mur);
   for (const [s, x, k] of [[qu, xp, -1], [ma, xq, 1]]) { for (const [a, b, h] of [[z0, zd-dl, H], [zd+dl, z1, .46]]) mur(x, a, x, b, h, COUL.mur); for (const q of [-1, 1]) D.boite(ID, x, 0, zd+q*(dl+.05), .24, 1.9, .13, .03, 0x5c6c80); D.boite(ID, x, 1.82, zd, .26, .16, dl*2+.23, .04, 0x5c6c80);
-    const po = { x, z: zd, dl, o: 0, hs: .80, ht: 1.80, salle: s, cote: true }; portes.push(po); s.p2 = po; s.porte = x-s.x; voyants.push({ m: TR(ID, x+.135, 1.90, zd), l: .02, h: .045, p: dl, salle: s, genre: 'porte' }); voyants.push({ m: TR(ID, x, 1.985, zd), l: .10, h: .02, p: dl, salle: s, genre: 'porte' }); voyants.push({ m: TR(ID, s.cx, .44, z1-MUR/2), l: s.l-.2, h: .025, p: .07, salle: s, genre: 'bord' });
+    const po = { x, z: zd, dl, o: 0, hs: 1.80, salle: s, cote: true }; portes.push(po); s.p2 = po; s.porte = x-s.x; voyants.push({ m: TR(ID, x+.135, 1.90, zd), l: .02, h: .045, p: dl, salle: s, genre: 'porte' }); voyants.push({ m: TR(ID, x, 1.985, zd), l: .10, h: .02, p: dl, salle: s, genre: 'porte' }); voyants.push({ m: TR(ID, s.cx, .44, z1-MUR/2), l: s.l-.2, h: .025, p: .07, salle: s, genre: 'bord' });
     s.passage = { x: x+k*.62, z: zd, r: k*Math.PI/2 }; s.entree = { x: x-k*.62, z: zd, r: k*Math.PI/2 }; }
 }
 // Furnished here as simply as possible: machines.js and moments.js do the rest
@@ -885,12 +888,21 @@ let etatChange = true;
 // Movements: generators that yield at each step. "tant" says whether the trip still makes sense; else we stop on the way.
 function* attendre(p, s, tant) { while (s > 0 && !(tant && !tant())) { s -= p.dt; yield; } }
 function* tourner(p, r, v = 9) { while (Math.abs(angle(p.r, r)) > .06) { p.r += borne(angle(p.r, r), -v*p.dt, v*p.dt); yield; } p.r = r; }
+// The doors a path goes through, and how far along it. Only those open: whoever just walks past a door leaves it closed.
+function franchies(ch, cum) {
+  const L = []; for (const po of portes) { const u = po.sas || po.cote ? 0 : 1, v = 1-u, c = u ? po.z : po.x, d = u ? po.x : po.z; for (let i = 1; i < ch.length; i++) { const a = ch[i-1][u]-c, b = ch[i][u]-c; if (a*b > 0 || a === b) continue; const t = a/(a-b); if (Math.abs(mel(ch[i-1][v], ch[i][v], t)-d) < po.dl+.15) L.push([po, mel(cum[i-1], cum[i], t)]); } } return L;
+}
+function ouverte(po, p) { // p goes through this door, or stands in it
+  const j = p.trajet; if (j && j.t >= temps-p.dt*1.5 && j.seuils.some(([q, u]) => q === po && u-j.s < .95+.3*p.v && j.s-u < .75)) return true;
+  const a = Math.abs(p.x-po.x), b = Math.abs(p.z-po.z); return po.sas || po.cote ? a < .3 && b < po.dl : b < .3 && a < po.dl;
+}
 function* aller(p, x, z, o = {}) { // returns true once arrived, false if the trip no longer makes sense
   const ch = chemin(p.x, p.z, x, z), cum = [0]; for (let i = 1; i < ch.length; i++) cum.push(cum[i-1]+Math.hypot(ch[i][0]-ch[i-1][0], ch[i][1]-ch[i-1][1])); const L = cum[cum.length-1]; if (L < .04) return true;
   const vm = (o.v || ALLURE)*(p.genre === 'robot' ? 1.05 : 1); let s = 0, i = 1, halte = false; const lieuA = u => { let k = 1; while (k < ch.length-1 && cum[k] < u) k++; const t = borne((u-cum[k-1])/((cum[k]-cum[k-1])||1), 0, 1); return [mel(ch[k-1][0], ch[k][0], t), mel(ch[k-1][1], ch[k][1], t)]; };
+  const seuils = franchies(ch, cum);
   const d0 = lieuA(Math.min(L, .35)), r0 = Math.atan2(d0[0]-p.x, d0[1]-p.z); if (Math.abs(angle(p.r, r0)) > 1.2) yield* tourner(p, r0, 10); p.regard = 0;
   while (s < L-.01) { if (o.tant && !o.tant()) halte = true; const lent = p.lent || 1, but = halte ? 0 : Math.min(vm*lent, Math.sqrt(2*3.2*Math.max(.004, L-s))+.12); p.v += borne(but-p.v, -9*p.dt, 4.5*p.dt); if (halte && p.v < .12) { p.v = 0; p.x += p.ox; p.z += p.oz; p.ox = p.oz = 0; return false; }
-    s = Math.min(L, s+p.v*p.dt); const q = lieuA(s), a = lieuA(Math.min(L, s+.28)); p.x = q[0]; p.z = q[1]; if (L-s > .05) { const r = Math.atan2(a[0]-q[0], a[1]-q[1]); p.r += angle(p.r, r)*(1-Math.exp(-p.dt*12)); } p.ph += p.v*p.dt*(p.genre === 'humain' ? 4.79/Math.max(.35, doux(.05, .9, p.v)) : 3.5);
+    s = Math.min(L, s+p.v*p.dt); p.trajet = { seuils, s, t: temps }; const q = lieuA(s), a = lieuA(Math.min(L, s+.28)); p.x = q[0]; p.z = q[1]; if (L-s > .05) { const r = Math.atan2(a[0]-q[0], a[1]-q[1]); p.r += angle(p.r, r)*(1-Math.exp(-p.dt*12)); } p.ph += p.v*p.dt*(p.genre === 'humain' ? 4.79/Math.max(.35, doux(.05, .9, p.v)) : 3.5);
     // each keeps to the right: two people pass without touching
     const dec = L > 2 ? .20*doux(0, 1.1, s)*doux(0, 1.1, L-s) : 0; let ox = -Math.cos(p.r)*dec, oz = Math.sin(p.r)*dec; if (!alAise(p.x+ox, p.z+oz)) { ox = oz = 0; } p.ox += (ox-p.ox)*(1-Math.exp(-p.dt*6)); p.oz += (oz-p.oz)*(1-Math.exp(-p.dt*6)); yield; }
   p.v = 0; p.x = x; p.z = z; p.ox = p.oz = 0; return true;
@@ -1045,7 +1057,7 @@ function pas(dt) {
   // step aside a little when passing too close
   for (const p of persos) { if (p.genre === 'aspi') continue; let sx = 0, sz = 0; if (!p.siege && p.vue) for (const q of persos) { if (q === p || !q.vue || q.genre === 'aspi') continue; const dx = p.x+p.ox-q.x-q.ox-q.ex, dz = p.z+p.oz-q.z-q.oz-q.ez, d = Math.hypot(dx, dz); if (d > .8) continue; const f = (.8-d)*(p.v > .1 ? 1.1 : .35), n = d > .05 ? d : 1; sx += (d > .05 ? dx/n : Math.cos(p.n))*f; sz += (d > .05 ? dz/n : Math.sin(p.n))*f; }
     const l = Math.hypot(sx, sz); if (l > .4) { sx *= .4/l; sz *= .4/l; } if (l && !libre(p.x+p.ox+sx, p.z+p.oz+sz)) { if (libre(p.x+p.ox+sx, p.z+p.oz)) sz = 0; else if (libre(p.x+p.ox, p.z+p.oz+sz)) sx = 0; else sx = sz = 0; } const k = 1-Math.exp(-dt*7); p.ex += (sx-p.ex)*k; p.ez += (sz-p.ez)*k; if (!p.siege && Math.abs(p.ox+p.ex)+Math.abs(p.oz+p.ez) > .02 && !alAise(p.x+p.ox+p.ex, p.z+p.oz+p.ez)) { const f = Math.exp(-dt*9); p.ex *= f; p.ez *= f; p.ox *= f; p.oz *= f; } }
-  for (const po of portes) { let pres = false; for (const p of persos) if (p.genre !== 'aspi' && Math.abs(p.x-po.x) < (po.sas ? 1.25 : po.cote ? 1.15 : .9) && Math.abs(p.z-po.z) < (po.sas ? .8 : po.cote ? .9 : 1.15)) pres = true; po.o += ((pres ? 1 : 0)-po.o)*(1-Math.exp(-dt*(pres ? 9 : 4))); }
+  for (const po of portes) { const pres = persos.some(p => ouverte(po, p)); po.o += ((pres ? 1 : 0)-po.o)*(1-Math.exp(-dt*(pres ? 9 : 4))); }
   for (const a of armoires) { const c = calculDe(sess(a.salle.id)); a.vit = (a.vit ?? Math.max(0, c)*13) + (Math.max(0, c)*13*allure-(a.vit||0))*(1-Math.exp(-dt*1.5)); a.ph += a.vit*dt; }
   for (const e of ecrans) { const s = e.salle, S = sess(s.id); let on = 0; if (e.poste === 'moi') on = pcPris || moi && moi.lieu === 'poste' ? 1 : 0; else if (e.poste === 'arch') on = .8; else if (S) { if (e.poste === 'dev') { const d = devs[s.id]; on = d && d.lieu === 'salle' ? 1 : S.etat === 'travail' || S.etat === 'calcul' ? .55 : 0; } else on = Object.values(robots).some(r => r.id === s.id && !r.part && r.ip === e.poste && r.lieu !== 'route') ? 1 : 0; on *= 1-.35*pcDoux; } e.on += (on-e.on)*(1-Math.exp(-dt*5)); }
   modules('pas', dt); grains.pas(dt);
@@ -1054,15 +1066,10 @@ function pas(dt) {
 // ───────────────────────── Everything that moves, to draw ─────────────────────────
 const TON = { travail: 0x6cc28a, calcul: 0x5aa9f0, attend: 0xff9d3c, repos: 0x51627a };
 const LUEURS = [0x5fb8ff, 0x5fe0b0, 0xffc870, 0xcfe0f0, 0x5fb8ff, 0x9fc8ff, 0xff9d3c, 0x7fc8ff];
-// One leaf of a sliding door, full height: solid at the bottom, a large pane above so the room stays visible. w: what sticks out of the wall
-function battant(M, w, plein, haut, accent) {
-  const c = 0x9fb0c2, m = Math.min(.07, w/2); V.boite(M, 0, .02, 0, w, plein, .07, .02, c); V.boite(M, 0, plein*.55, .04, Math.max(.02, w-.14), .05, .02, .008, accent);
-  for (const k of [-1, 1]) V.boite(M, k*(w-m)/2, plein, 0, m, haut-plein, .06, .015, c); V.boite(M, 0, haut-.09, 0, w, .09, .06, .015, c); if (w > .16) glaces.boite(M, 0, plein+.02, 0, w-2*m, haut-plein-.11, .025, .005, 0xa9d4ff, { e: .14, p1: 1 });
-}
 function dessineVivant() {
-  vivant.vide(); glaces.vide(); halos.length = 0; taches.length = 0; bulles.length = 0; videPassages(); const t = temps, allure = 1-.62*pcDoux;
+  vivant.vide(); halos.length = 0; taches.length = 0; bulles.length = 0; videPassages(); const t = temps, allure = 1-.62*pcDoux;
   for (const p of persos) { if (!p.vue) continue; if (p.dessin) p.dessin(p); else if (p.genre === 'humain') dessHumain(p); else if (p.genre === 'robot') dessRobot(p); else dessAspirateur(p); if (p.x > SAS-.2 && p.z > -.1) taches.push([p.x+p.ox+p.ex, p.z+p.oz+p.ez, .034, p.genre === 'aspi' ? .36 : p.assis > .5 ? .5 : .40]); }
-  for (const po of portes) { const o = po.o*po.dl*.94; for (const k of [-1, 1]) { const larg = po.dl; if (po.sas) V.boite(ID, po.x, .02, po.z+k*(larg/2+o), .12, po.hs, larg, .03, k < 0 ? 0xc9d2db : 0xd6dee6); else { const w = larg*(1-po.o*.86); battant(po.cote ? RY(TR(ID, po.x, 0, po.z+k*(larg-w/2)), Math.PI/2) : TR(ID, po.x+k*(larg-w/2), 0, po.z), w, po.hs, po.ht, po.cote || TEINTES.includes(po.salle.accent) ? po.salle.accent : 0xd9b45a); } } }
+  for (const po of portes) { const o = po.o*po.dl*.94; for (const k of [-1, 1]) { const larg = po.dl; if (po.sas) V.boite(ID, po.x, .02, po.z+k*(larg/2+o), .12, po.hs, larg, .03, k < 0 ? 0xc9d2db : 0xd6dee6); else PORTES.battant(po, k); } }
   for (const v of voyants) { const s = v.salle, e = s && sess(s.id); let c = 0x7fb4e8, k = .55; if (v.genre === 'sas') { const o = portes.find(p => p.sas).o; c = o > .1 ? 0x6cf09a : 0xff9d3c; k = 1; } else if (e) { const st = calculDe(e) < 0; c = st ? 0xff7a28 : TON[e.etat]; k = e.etat === 'repos' ? .30 : e.etat === 'attend' || st ? .55+.45*Math.sin(t*4) : .95; } else if (!s) k = .75; else { c = s.genre === 'machines' ? PC.fond > .5 ? 0xff8a3c : 0x5ad0ff : s.genre === 'quartiers' ? 0x9aa6f0 : s.genre === 'bureau' ? 0xf0c860 : s.genre === 'cafe' ? 0xffb86a : s.genre === 'eteint' ? 0x31415c : 0x7fb4e8; k = s.genre === 'eteint' ? .25 : .75; }
     V.b.met(v.m, v.l/2, v.h/2, v.p/2, .01, c, Math.max(.05, k)); if (v.genre === 'porte' && v.p > .05) continue; const q = [v.m[9], v.m[10], v.m[11]]; if (v.genre === 'bord') { const n = Math.max(1, Math.round(v.l/.7)); if (k > .3) for (let i = 0; i < n; i++) halo([q[0]-v.l/2+(i+.5)*v.l/n, q[1], q[2]], .5, c, .10*k); } else halo(q, .55, c, .28*k); }
   dessineVies(t, dtVu); dessineDehors(t); if (!reduit) for (const v of ROUTES) dessinePassant(v, t); modules('dessine', t);
