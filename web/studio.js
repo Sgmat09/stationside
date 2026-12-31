@@ -1053,7 +1053,6 @@ function pas(dt) {
 
 // ───────────────────────── Everything that moves, to draw ─────────────────────────
 const TON = { travail: 0x6cc28a, calcul: 0x5aa9f0, attend: 0xff9d3c, repos: 0x51627a };
-const ROUTES = [{ e: [.33, .90], sens: 1, dec: -14, k: .95, p: null }, { e: [.70, .17], sens: -1, dec: -52, k: .8, p: null }]; // two routes: below the front of the station, then in front of the planet
 const LUEURS = [0x5fb8ff, 0x5fe0b0, 0xffc870, 0xcfe0f0, 0x5fb8ff, 0x9fc8ff, 0xff9d3c, 0x7fc8ff];
 function dessineVivant() {
   vivant.vide(); halos.length = 0; taches.length = 0; bulles.length = 0; videPassages(); const t = temps, allure = 1-.62*pcDoux;
@@ -1061,7 +1060,7 @@ function dessineVivant() {
   for (const po of portes) { const o = po.o*po.dl*.94; for (const k of [-1, 1]) { const larg = po.dl; if (po.sas) V.boite(ID, po.x, .02, po.z+k*(larg/2+o), .12, po.hs, larg, .03, k < 0 ? 0xc9d2db : 0xd6dee6); else if (po.cote) { const w = larg*(1-po.o*.86); V.boite(ID, po.x, .02, po.z+k*(larg-w/2), .07, po.hs, w, .02, 0x9fb0c2); V.boite(ID, po.x+.04, po.hs*.55, po.z+k*(larg-w/2), .02, .05, Math.max(.02, w-.14), .008, po.salle.accent); } else { const w = larg*(1-po.o*.86); V.boite(ID, po.x+k*(larg-w/2), .02, po.z, w, po.hs, .07, .02, 0x9fb0c2); V.boite(ID, po.x+k*(larg-w/2), po.hs*.55, po.z+.04, Math.max(.02, w-.14), .05, .02, .008, TEINTES.includes(po.salle.accent) ? po.salle.accent : 0xd9b45a); } } }
   for (const v of voyants) { const s = v.salle, e = s && sess(s.id); let c = 0x7fb4e8, k = .55; if (v.genre === 'sas') { const o = portes.find(p => p.sas).o; c = o > .1 ? 0x6cf09a : 0xff9d3c; k = 1; } else if (e) { const st = calculDe(e) < 0; c = st ? 0xff7a28 : TON[e.etat]; k = e.etat === 'repos' ? .30 : e.etat === 'attend' || st ? .55+.45*Math.sin(t*4) : .95; } else if (!s) k = .75; else { c = s.genre === 'machines' ? PC.fond > .5 ? 0xff8a3c : 0x5ad0ff : s.genre === 'quartiers' ? 0x9aa6f0 : s.genre === 'bureau' ? 0xf0c860 : s.genre === 'cafe' ? 0xffb86a : s.genre === 'eteint' ? 0x31415c : 0x7fb4e8; k = s.genre === 'eteint' ? .25 : .75; }
     V.b.met(v.m, v.l/2, v.h/2, v.p/2, .01, c, Math.max(.05, k)); if (v.genre === 'porte' && v.p > .05) continue; const q = [v.m[9], v.m[10], v.m[11]]; if (v.genre === 'bord') { const n = Math.max(1, Math.round(v.l/.7)); if (k > .3) for (let i = 0; i < n; i++) halo([q[0]-v.l/2+(i+.5)*v.l/n, q[1], q[2]], .5, c, .10*k); } else halo(q, .55, c, .28*k); }
-  dessineVies(t, dtVu); dessineDehors(t); modules('dessine', t);
+  dessineVies(t, dtVu); dessineDehors(t); if (!reduit) for (const v of ROUTES) dessinePassant(v, t); modules('dessine', t);
   for (const e of ecrans) { const vit = .5+allure; V.b.met(e.m, e.l/2, e.h/2, .012, .006, 0x101820, e.on > .03 ? e.on : 0, 0, 2, e.type+8*(e.rang??=ecrans.indexOf(e)), vit); if (e.on > .1) halo(e.c, .35+e.l*.45, LUEURS[e.type], .16*e.on); }
   for (const a of armoires) { const e = sess(a.salle.id), c = calculDe(e), actif = c > 0 ? c*(1-.75*pcDoux) : c; V.b.met(a.m, a.l/2, a.h/2, .012, .006, 0x0c1118, 0, 0, 3, actif || -.01, a.k*3.3+empreinte(a.salle.id)%50); const h = a.haut; V.cyl(ID, h[0], h[1]+.0, h[2], .26, .05, .015, 0x3a4553, { mat: 4, p1: a.ph }); if (c > 0) halo(a.dev, .95, 0x4dffb0, .13*actif*(1+.25*Math.sin(t*7+a.k*2))); else if (c < 0 && a.k === 0) { const k = .5+.5*Math.sin(t*5); V.cyl(ID, h[0]+.22, h[1]+.03, h[2]+.2, .07, .16, .04, 0xff8a24, { e: .25+.95*k }); halo([h[0]+.22, h[1]+.14, h[2]+.2], .95, 0xff8a24, .55*k); } }
   // archives: stored crates and the parcel just dropped
@@ -1069,8 +1068,6 @@ function dessineVivant() {
     for (let i = 0; i < nb; i++) { const f = i < base ? null : F[F.length-1-saut-(i-base)]; caisseEn(V, ar.caisses[i], f ? (f.bon ? 0x6cc28a : 0xe0954a) : [0x5b8cc0, 0x8a9bb0, 0xb99a6a][i%3], .92); } if (ar.colis) caisseEn(V, TR(ID, ar.depot.px, ar.depot.py, ar.depot.pz), ar.colis.c, .95); }
   const no = PLAN.salles.find(s => s.genre === 'eteint'); if (no) no.capsules.forEach((c, i) => { const k = .25+.55*Math.max(0, Math.sin(t*.9+i*1.7)); V.boite(ID, c[0], c[1], c[2], .06, .03, .04, .01, 0x6fb4ff, { e: k }); halo(c, .22, 0x6fb4ff, .35*k); });
   for (const f of fixes3) { const k = Math.max(0, Math.sin(t*2.1+f.p[0])); halo(f.p, .55, f.c, .6*k*k); }
-  // far away: a passing ship
-  for (const v of ROUTES) { const cy = (t+v.dec+84) % 84; if (cy > 36 || !v.p || reduit) continue; const u = cy/36, M = RX(RY(TR(ID, v.p[0]+v.sens*mel(-24, 24, u), v.p[1], v.p[2]), v.sens < 0 ? Math.PI : 0), Math.sin(t*.4)*.05), k = v.k, c1 = 0x8796a8, c2 = 0x55657a; V.boite(M, 0, 0, 0, 4.2*k, .62*k, 1.0*k, .2, c1, { fin: 1, mat: 9 }); V.boite(M, 1.9*k, .04, 0, 2.0*k, .42*k, .64*k, .18, c1, { fin: 1 }); V.boite(M, -.9*k, .5*k, 0, 1.5*k, .42*k, .6*k, .12, c2, { fin: 1 }); V.boite(M, -.5*k, .86*k, 0, .5*k, .24*k, .4*k, .06, 0xffd9a0, { e: .7 }); for (const s of [-1, 1]) { V.boite(M, -1.2*k, .05, s*.95*k, 2.2*k, .34*k, .5*k, .12, c2, { fin: 1 }); V.boite(M, -1.0*k, .22, s*1.1*k, 1.0*k, .06, .2*k, .02, 0xe0954a); for (const y of [0, .3]) halo(pt(M, -2.45*k, y*k+.15, s*.85*k), .75+.06*Math.sin(t*31), 0x6fc4ff, .75); halo(pt(M, 0, .3, s*.6*k), .3, s > 0 ? 0x6cf09a : 0xff6a50, .6*(Math.sin(t*3) > .3)); } for (const s of [-1, 1]) for (let i = 0; i < 6; i++) V.boite(M, (.1+i*.32)*k, .26*k, s*.5*k, .16*k, .09*k, .03, .01, 0xffe0a8, { e: .9 }); halo(pt(M, -3.4*k, .2, 0), 1.5, 0x4a90ff, .35); }
 }
 
 // ───────────────────────── Interface ─────────────────────────
@@ -1129,7 +1126,7 @@ function majGauche() {
 }
 $('filin').onclick = ev => { const a = ev.target.closest('.al'); if (a) ouvre(a.dataset.s); };
 $('listein').onclick = async ev => { if (ev.target.closest('[data-dossier]')) return dire(await agir({ quoi: 'dossier' })); const a = ev.target.closest('.li'); if (a) ouvre(a.dataset.s); };
-$('btliste').onclick = () => { listeOuverte = !listeOuverte; garde.ecrit('liste', listeOuverte); majGauche(); recadre(); };
+$('btliste').onclick = () => { listeOuverte = !listeOuverte; garde.ecrit('liste', listeOuverte); majGauche(); recadre(); placeRoutes(); };
 
 // Archives, cafeteria, sleeping sessions: the lower deck is just in front, so their name sits at the back, against the corridor glass, next to the door
 function surLaVitre(s, e) {
@@ -1246,7 +1243,8 @@ function meilleurAngle() { const az = cam.az; let m = null; for (let a = .26; a 
 function vaVers(c, sec) { camLibre = false; if (sec || fige || dort()) { Object.assign(cam, c); trajet = null; camSale(); } else trajet = { de: { k: cam.k, x: cam.x, y: cam.y, z: cam.z, az: cam.az }, a: c, t: 0 }; }
 function camSale() { majCam(); decorSale = true; camBouge = true; if (dort()) { aDessiner = 2; reveille(); } }
 function recadre(sec) { camBase = meilleurAngle(); if (ouvert) ouvre(ouvert, sec, true); else vaVers({ ...camBase }, sec); }
-function placeRoutes() { const c = { ...cam }; Object.assign(cam, camBase); majCam(); for (const v of [...ROUTES, ...LOIN]) { v.r = .088*cam.h/cam.k; const u = (v.e[0]-.5)*cam.l/cam.k, w = (.5-v.e[1])*cam.h/cam.k, { R, U, E } = cam; v.p = [0, 1, 2].map(i => [cam.x, cam.y, cam.z][i]+R[i]*u+U[i]*w-E[i]*26); } ANNEXES.place(cam); Object.assign(cam, c); majCam(); }
+function placeRoutes() { const c = { ...cam }, cote = listeOuverte ? borne(440*ratio/cam.l-.285, 0, .10) : 0; Object.assign(cam, camBase); majCam(); for (const v of [...ROUTES, ...LOIN]) { v.r = .088*cam.h/cam.k; const u = (v.e[0]+(v.liste ? cote : 0)-.5)*cam.l/cam.k, w = (.5-v.e[1]+(v.liste && listeOuverte ? .06 : 0))*cam.h/cam.k, { R, U, E } = cam; if (v.bouts) { v.x0 = (v.bouts[0]-v.e[0])*cam.l/cam.k/R[0]; v.d = Math.abs(v.bouts[1]-v.bouts[0])*cam.l/cam.k/R[0]; if (v.liste) v.d = Math.min(v.d, (.5+w*cam.k/cam.h-.028)*cam.h/cam.k/-U[0]); }   // before it leaves the screen at the bottom
+    v.p = [0, 1, 2].map(i => [cam.x, cam.y, cam.z][i]+R[i]*u+U[i]*w-E[i]*(v.bouts ? 26 : 34)); } ANNEXES.place(cam); Object.assign(cam, c); majCam(); }
 function cadreVitrine() { const s = VITRINE && salle(VITRINE); if (!s) return; trajet = null; Object.assign(cam, vise([[s.x-.4, 0, s.z-.3], [s.x+s.l+.4, 0, s.z-.3], [s.x-.4, 0, s.z+s.p+.8], [s.x+s.l+.4, 0, s.z+s.p+.8], [s.x, 2.4, s.z]], [40, 40, 90, 40])); camSale(); }
 // The page takes the size the server gives to the window: when small, it becomes a banner
 function taille() {

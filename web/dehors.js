@@ -22,7 +22,7 @@ function dehors() {
   for (const [a, z] of [[-1, 2.95], [1, 3.05]]) { B(a*.62, y+.06, z, .62, .14, .26, 0xe0954a); (a < 0 ? cargo : vedetteAmarree)(RY(TR(J, a*1.52, y, z), a < 0 ? 0 : -.05), a < 0 ? 0xe0954a : 0x5b8cc0); }
   // tanks lying under the hull, between the ribs
   const S = []; for (let q = 1.6; q+5.2 < L+.4; q += 5.2) if (q+4.6 < x0 || q+.6 > x1+5.8) S.push([q+2.6, P-.02]); for (let q = x0+1.5; q+4.6 < x1+.4; q += 4.6) S.push([q+2.3, z1-.07]);
-  S.forEach(([X, Z], i) => { const c = i%3 === 1 ? 0xb9c3cd : 0x6d7d92, Y = -2.05, R = { rz: Math.PI/2 }, cy = (dx, r, h, b, hex) => D.cyl(ID, X+dx, Y-h/2, Z, r, h, b, hex, R); cy(0, .40, 3.3, .16, c); for (const a of [-1, 1]) { cy(a*1.05, .43, .14, .03, COUL.coque3); B(X+a*1.05, Y+.2, Z, .16, .6, .3, COUL.coque3); } cy(0, .412, .24, .01, 0xe0954a); });
+  S.forEach(([X, Z], i) => { const c = i%3 === 1 ? 0xb9c3cd : 0x6d7d92, Y = -2.05, R = { rz: Math.PI/2 }, cy = (dx, r, h, b, hex) => D.cyl(ID, X+dx, Y-h/2, Z, r, h, b, hex, R); cy(0, .40, 3.3, .16, c); for (const a of [-1, 1]) { cy(a*1.05, .43, .14, .03, COUL.coque3); D.boite(ID, X+a*1.05, Y+.2, Z, .16, .6, .3, .04, COUL.coque3); } cy(0, .412, .24, .01, 0xe0954a); });
 }
 const enVue = (p, r) => { const e = ecran(...p), m = r*cam.k; return e[0] > -m && e[0] < cam.l+m && e[1] > -m && e[1] < cam.h+m; };
 function dessineDehors(t) {
@@ -36,4 +36,30 @@ function dessineDehors(t) {
     V.cyl(m, 0, -.26*K, 0, .15*K, .52*K, .03*K, c1); V.cyl(m, 0, .26*K, 0, .09*K, .26*K, .02*K, c2); V.cyl(m, 0, -.02*K, 0, .19*K, .07*K, .02*K, 0xc08448); halo(pt(m, 0, .55*K, 0), .16*K, 0xff6a50, .7*Math.max(0, Math.sin(t*1.9))); halo(pt(m, 0, -.3*K, 0), .3*K, 0x6fb4ff, .35); }
   // a drifting satellite
   const s = LOIN[1]; if (s.p && enVue(s.p, s.r)) { const K = s.r*.42, m = RX(RY(TR(ID, s.p[0]+.4*K*Math.sin(t*.05), s.p[1]+.3*K*Math.sin(t*.07), s.p[2]), .9+.25*Math.sin(t*.06)), .35+t*.02 % 6.283); V.boite(m, 0, -.3*K, 0, .5*K, .6*K, .5*K, .06*K, 0xb99a5a); V.boite(m, 0, -.32*K, 0, .3*K, .64*K, .3*K, .03*K, 0x8fa0b2); for (const q of [-1, 1]) { V.boite(m, q*1.12*K, -.02*K, 0, 1.5*K, .035*K, .56*K, .01*K, 0x274a86, { mat: 11 }); V.membre(m, [q*.2*K, 0, 0], [q*.5*K, 0, 0], .03*K, 0x8fa0b2); } V.cyl(m, 0, .34*K, 0, .30*K, .06*K, .02*K, 0xdfe6ec, { tp: -.4 }); halo(pt(m, 0, .5*K, 0), .4*K, 0xff6a50, .7*(Math.sin(t*2.2) > .7)); }
+}
+
+// The passing ship: it drops out of warp, flies along the station, then warps away. Everything is computed from the time: nothing to remember from one
+// frame to the next. e: a point of its route, as a share of the screen; bouts: where it appears and where it vanishes; liste: shifted when the open list would hide it.
+const ROUTES = [{ e: [.25, .875], bouts: [.285, .58], liste: true, sens: 1, dec: -14, k: .95, p: null }, { e: [.70, .17], bouts: [.95, .49], sens: -1, dec: -52, k: .8, p: null }];   // below the front of the station; in front of the planet
+const SAUT = { tour: 84, entre: .6, sort: .55, prepare: 1.7, reste: 1.3, loin: 17, elan: 1.5, v: .8 };   // seconds, metres, metres per second
+const etire = (m, x, yz) => m.map((q, i) => i < 3 ? q*x : i < 9 ? q*yz : q);
+function dessinePassant(v, t) {
+  const c = (t+v.dec+SAUT.tour) % SAUT.tour-SAUT.entre; if (!v.p || !v.d) return; const S = SAUT, vit = Math.max(S.v, v.d/60), fin = Math.max(4, (v.d-S.elan)/vit), g = c-fin; if (g > S.sort+S.reste) return;
+  const O = RY(TR(ID, v.p[0]+v.x0, v.p[1], v.p[2]), v.sens < 0 ? Math.PI : 0), k = v.k, y = .3*k, but = vit*fin+S.elan;   // frame of the route: x forward, 0 where it appears, but where it leaves
+  const e = c < 0 ? 1+c/S.entre : 1, l = (1-e)**3, s = borne(g/S.sort, 0, 1), x = c < 0 ? -S.loin*l : g < 0 ? vit*c+S.elan*(1-Math.exp(-c*2.4)) : but+S.loin*s**3;
+  const long = 1+7*l+7*s*s; if (s < 1) vaisseauPassant(etire(RX(TR(O, x+(long-1)*k*(c < 0 ? -2.9 : 2.4), 0, 0), Math.sin(t*.4)*.05), long, 1-.8*l-.85*s*s), k, t, long, 1+1.1*Math.exp(-Math.max(0, c)*1.8)+(g > -S.prepare ? 1.1*doux(-S.prepare, 0, g) : 0));
+  if (c < S.reste) eclair(O, 0, y, c < 0 ? -1 : c, c < 0 ? doux(0, 1, e) : Math.exp(-c*3.4), -S.loin*.75, k);
+  if (g > -S.prepare) { const p = doux(-S.prepare, 0, g); if (g < 0) halo(pt(O, x+2.9*k, y, 0), .3+1.1*p, 0x9fdcff, .7*p*p); else eclair(O, but+2*k, y, g-S.sort*.4, g < S.sort*.4 ? g/(S.sort*.4) : Math.exp(-(g-S.sort*.4)*3.4), S.loin*.75, k); }
+}
+// The warp flash: a glow, an opening ring and a streak of light towards where it comes from, or where it goes. u: seconds since the flash; f: its strength
+function eclair(O, x, y, u, f, long, k) {
+  if (f < .02) return; const c = pt(O, x, y, 0).map((q, i) => q+cam.E[i]*2); halo(c, 3.4*k*(.5+.5*f), 0x6fbcff, .85*f); halo(c, 1.5*k, 0xe6f7ff, f);
+  V.boite(O, x+long*f/2, y-.05*f, 0, Math.abs(long)*f, .10*f, .10*f, .03*f, 0xbfe8ff, { e: 1.2 }); for (let i = 1; i < 12; i++) halo(pt(O, x+long*f*i/12, y, 0), .55*(1-i/14), 0x4a9cff, .42*f);
+  if (u > 0) { const r = 2.5*k*(1-Math.exp(-u*3.2)); for (let i = 0; i < 40; i++) { const a = i*Math.PI/20; halo(pt(O, x, y+Math.cos(a)*r, Math.sin(a)*r), .30, 0x7fd0ff, .8*f); } }
+}
+function vaisseauPassant(M, k, t, long, feu) { // nose towards x; long: how much the warp stretches it; feu: engine power, 1 when cruising
+  const c1 = 0x8796a8, c2 = 0x55657a; V.boite(M, 0, 0, 0, 4.2*k, .62*k, 1.0*k, .2, c1, { fin: 1, mat: 9 }); V.boite(M, 1.9*k, .04, 0, 2.0*k, .42*k, .64*k, .18, c1, { fin: 1 }); V.boite(M, -.9*k, .5*k, 0, 1.5*k, .42*k, .6*k, .12, c2, { fin: 1 }); V.boite(M, -.5*k, .86*k, 0, .5*k, .24*k, .4*k, .06, 0xffd9a0, { e: .7 });
+  for (const s of [-1, 1]) { V.boite(M, -1.2*k, .05, s*.95*k, 2.2*k, .34*k, .5*k, .12, c2, { fin: 1 }); V.boite(M, -1.0*k, .22, s*1.1*k, 1.0*k, .06, .2*k, .02, 0xe0954a); for (let i = 0; i < 6; i++) V.boite(M, (.1+i*.32)*k, .26*k, s*.5*k, .16*k, .09*k, .03, .01, 0xffe0a8, { e: .9 });
+    for (const y of [0, .3]) halo(pt(M, -2.45*k, y*k+.15, s*.85*k), (.75+.06*Math.sin(t*31))*(.6+.4*feu), 0x6fc4ff, .75*Math.min(1.3, feu)); halo(pt(M, 0, .3, s*.6*k), .3, s > 0 ? 0x6cf09a : 0xff6a50, .6*(Math.sin(t*3) > .3)); }
+  halo(pt(M, (-2.45-.95/long)*k, .2, 0), 1.5*(.7+.3*feu), 0x4a90ff, .35*feu);
 }
