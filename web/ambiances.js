@@ -222,7 +222,7 @@ const ROLES = {
   *libre(p, tant) { if (yield* va(p, BF.x+(p.rang%2 ? .45 : -.45), BF.z+1.40, { v: 1.6, tant })) { yield* tourner(p, Math.PI); while (tant()) { p.geste = BF.fete > 0 ? 'leve' : null; yield; } } },
   // The night round: from door to door, the lamp sweeps each room
   *ronde(p, tant) {
-    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const P = PLAN.salles.filter(s => !s.pont).map(s => ({ x: s.x+s.porte, z: s.haut ? PROF+.62 : PROF+COULOIR-.62, r: s.haut ? Math.PI : 0 })).sort((a, b) => a.x-b.x); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
+    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const P = PLAN.salles.filter(s => !s.pont).map(s => ({ x: s.x+s.porte, z: s.haut ? PROF+1.75 : PROF+COULOIR-1.35, r: s.haut ? Math.PI : 0 })).sort((a, b) => a.x-b.x); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
     const regarde = function* (d, a) { for (let t = 0; t < d && tant(); t += p.dt) { p.balaye = a*S(t/d*TAU)*doux(0, .5, t); yield; } p.balaye = 0; };
     while (tant()) { const q = P[i], net = p.net; if (!(yield* va(p, q.x, q.z, { v: .95, tant }))) break; if (net) p.r = q.r; yield* tourner(p, q.r, 4); yield* regarde(5.2, .62); i += sens;
       if (i >= P.length || i < 0) { sens = -sens; i = borne(i, 0, P.length-1); const a = salle('#quartiers').entree, b = salle('#machines').entree; if (yield* aller(p, (a.x+b.x)/2, a.z, { v: .95, tant })) for (const r of [-Math.PI/2, Math.PI/2]) { yield* tourner(p, r, 4); yield* regarde(3.2, .5); } } } p.geste = null; p.outil = null;
@@ -260,8 +260,10 @@ function dessineEquipe(t) {
 }
 function faisceau(p, M, d, t) { // the torch: a cone of light, and pools that really light the floor
   const k = Math.max(.25, PC.nuit), a = p.r+p.balaye*1.25+(p.v > .05 ? .22*S(t*1.4) : 0), dx = S(a), dz = Math.cos(a), h = pt(M, d[0], d[1]+.02, d[2]+.10), m = RY(TR(ID, h[0], h[1], h[2]), a); V.boite(m, 0, -.045, -.08, .085, .085, .26, .03, 0x232c3a); V.boite(m, 0, -.06, .05, .125, .125, .07, .03, 0xffc93a); V.boite(m, 0, -.045, .088, .095, .095, .02, .008, 0xfffbe6, { e: 1.2 });
-  const L = 5.2, C = 0xffedbe; halo([h[0]+dx*.12, h[1], h[2]+dz*.12], .55, C, .95*k); for (let i = 1; i <= 16; i++) { const u = i/16, q = u*L*.86; halo([h[0]+dx*q, h[1]*(1-u)+.10, h[2]+dz*q], .18+u*1.0, C, .40*k*(1-u*.78)); }
-  lumiere(p.x+dx, p.z+dz, .55, C, .5*k); lumiere(p.x+dx*1.9, p.z+dz*1.9, .85, C, .95*k); lumiere(p.x+dx*3, p.z+dz*3, 1.2, C, 1.25*k); lumiere(p.x+dx*4.2, p.z+dz*4.2, 1.45, C, 1.15*k);
+  // stopped by the walls and the closed doors: the cone ends there, without spilling over, and the pools gather in front, smoothly; a door barely open lets nothing through
+  const L = 5.2, C = 0xffedbe, P = paroisPres(p.x, p.z, L+.8), vu = eclaire(P, p.x, p.z), R = Math.min(...[-.06, 0, .06].map(e => portee(P, p.x, p.z, S(a+e), Math.cos(a+e), L+.6))), bout = R-(h[0]-p.x)*dx-(h[2]-p.z)*dz; halo([h[0]+dx*.12, h[1], h[2]+dz*.12], .55, C, .95*k);
+  for (let i = 1; i <= 16; i++) { const u = i/16, q = u*L*.86, x = h[0]+dx*q, z = h[2]+dz*q; if (q > bout-.04 || !vu(x, z)) break; halo([x, h[1]*(1-u)+.10, z], Math.min(.18+u*1.0, ecart(P, x, z)+.10), C, .40*k*(1-u*.78)); }
+  p.loin = p.loin === undefined ? R : p.loin+(R-p.loin)*(1-Math.exp(-dtVu*6)); for (const [d, r, f] of [[1, .55, .5], [1.9, .85, .95], [3, 1.2, 1.25], [4.2, 1.45, 1.15]]) { const q = Math.min(d, Math.max(.2, p.loin-.15)); lumiere(p.x+dx*q, p.z+dz*q, r, C, f*k*q/d, vu); }
 }
 
 // The dance floor: three lights turn, a speaker keeps the beat, notes fly up

@@ -348,11 +348,31 @@ function envoieLum() { gl.bindTexture(gl.TEXTURE_2D, LUM.tex); gl.texSubImage2D(
 // A passing light, for this frame only: ask for it again at each dessine(t). It adds to the light of the rooms, on the scenery as on
 // the characters. teinte 0xrrggbb, force 1 = a good lamp. Outside the station, it also lights the hull.
 let passages = 0;
-function lumiere(x, z, rayon, teinte, force = 1) {
+function lumiere(x, z, rayon, teinte, force = 1, vu = null) {
   if (!LUM.p || force <= .01 || rayon <= 0) return; const c = lin(teinte), P = LUM.p, k = force*127, i0 = Math.max(0, Math.floor((x-rayon-LUM.x)*LUM.pas)), i1 = Math.min(LUM.l-1, Math.ceil((x+rayon-LUM.x)*LUM.pas)), j0 = Math.max(0, Math.floor((z-rayon-LUM.z)*LUM.pas)), j1 = Math.min(LUM.h-1, Math.ceil((z+rayon-LUM.z)*LUM.pas)); if (i0 > i1 || j0 > j1) return;
   passages++; if (LUM.j1 < LUM.j0) { LUM.j0 = j0; LUM.j1 = j1; } else { LUM.j0 = Math.min(LUM.j0, j0); LUM.j1 = Math.max(LUM.j1, j1); }
-  for (let j = j0; j <= j1; j++) { const dz = (LUM.z+(j+.5)/LUM.pas-z)/rayon; for (let i = i0; i <= i1; i++) { const dx = (LUM.x+(i+.5)/LUM.pas-x)/rayon, d = 1-dx*dx-dz*dz; if (d <= 0) continue; const f = d*d*k, o = (j*LUM.l+i)*4; P[o] = Math.min(255, P[o]+c[0]*f); P[o+1] = Math.min(255, P[o+1]+c[1]*f); P[o+2] = Math.min(255, P[o+2]+c[2]*f); } }
+  for (let j = j0; j <= j1; j++) { const dz = (LUM.z+(j+.5)/LUM.pas-z)/rayon; for (let i = i0; i <= i1; i++) { const dx = (LUM.x+(i+.5)/LUM.pas-x)/rayon, d = 1-dx*dx-dz*dz; if (d <= 0 || vu && !vu(x+dx*rayon, z+dz*rayon)) continue; const f = d*d*k, o = (j*LUM.l+i)*4; P[o] = Math.min(255, P[o]+c[0]*f); P[o+1] = Math.min(255, P[o+1]+c[1]*f); P[o+2] = Math.min(255, P[o+2]+c[2]*f); } }
 }
+// What stops the light of a lamp held in the hand: the walls (even those drawn low, so that one sees into the rooms), their windows, and the doors
+// as far as they are closed. Lines seen from above, [x0, z0, x1, z1], always straight. paroisPres: those nearer than r; portee: the distance to the
+// first one; eclaire: the question to give to lumiere(..., vu), is this point lit from (x, z)?
+let parois = [], paroisDe = null;
+function paroisPres(x, z, r) {
+  if (paroisDe !== PLAN) {
+    paroisDe = PLAN; parois = []; const { D, L, pont } = PLAN, zb = PROF+COULOIR, mur = (x0, z0, x1, z1) => parois.push([x0, z0, x1, z1]), perce = (a, b, c, dl, f) => { f(a, c-dl); f(c+dl, b); };
+    for (const s of PLAN.salles) { const a = s.x, b = s.x+s.l, h = s.z, f = s.z+s.p, po = s.p2, coteX = !s.pont ? null : po.x;
+      for (const q of [a, b]) if (q === coteX) perce(h, f, po.z, po.dl, (u, v) => mur(q, u, q, v)); else mur(q, h, q, f);
+      if (s.pont) { mur(a, h, b, h); mur(a, f, b, f); } else { mur(a, s.haut ? 0 : D, b, s.haut ? 0 : D); perce(a, b, po.x, po.dl, (u, v) => mur(u, po.z, v, po.z)); } }
+    for (const x1 of [pont.xp, pont.xq]) mur(x1, D, x1, pont.z0); mur(pont.xp, pont.z1, pont.xq, pont.z1); mur(L, PROF, L, zb); mur(SAS, PROF, 0, PROF); mur(SAS, zb, 0, zb); mur(SAS, PROF, SAS, PLAN.zc-.8); mur(SAS, PLAN.zc+.8, SAS, zb);
+  }
+  const P = parois.filter(q => q[0] < x+r && q[2] > x-r && q[1] < z+r && q[3] > z-r);
+  for (const po of portes) { if (Math.abs(po.x-x) > r+1 || Math.abs(po.z-z) > r+1) continue; const w = po.dl*(1-po.o*.86); for (const d of [-po.dl, po.dl-w]) P.push(po.cote || po.sas ? [po.x, po.z+d, po.x, po.z+d+w] : [po.x+d, po.z, po.x+d+w, po.z]); }
+  return P;
+}
+const coupe = (q, ax, az, bx, bz) => { const i = q[0] === q[2] ? 0 : 1, a = i ? az : ax, b = i ? bz : bx, m = q[i]; if ((a-m)*(b-m) >= 0) return 2; const u = (m-a)/(b-a), v = i ? ax+(bx-ax)*u : az+(bz-az)*u; return v > q[1-i]-.01 && v < q[3-i]+.01 ? u : 2; };   // how much of the way is done at the crossing; 2: no crossing
+const portee = (P, x, z, dx, dz, r) => r*Math.min(1, ...P.map(q => coupe(q, x, z, x+dx*r, z+dz*r)));
+const eclaire = (P, x, z) => (u, v) => { for (const q of P) if (coupe(q, x, z, u, v) < 1) return false; return true; };
+const ecart = (P, x, z) => Math.min(9, ...P.map(q => Math.hypot(Math.max(q[0]-x, 0, x-q[2]), Math.max(q[1]-z, 0, z-q[3]))));   // to the nearest one
 function videPassages() { if (LUM.p && LUM.j1 >= LUM.j0) LUM.p.fill(0, LUM.j0*LUM.l*4, (LUM.j1+1)*LUM.l*4); passages = 0; }   // the previous rows still have to be sent again, unlit
 function envoiePassages() { if (!LUM.p || LUM.j1 < LUM.j0) return; const n = LUM.j1-LUM.j0+1; gl.bindTexture(gl.TEXTURE_2D, LUM.tex2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, LUM.j0, LUM.l, n, gl.RGBA, gl.UNSIGNED_BYTE, LUM.p, LUM.j0*LUM.l*4); if (!passages) { LUM.j0 = 0; LUM.j1 = -1; } }
 

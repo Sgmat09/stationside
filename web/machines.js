@@ -189,7 +189,7 @@ function habilleMeca(p) { // helmet, water tank or wrench, and what it holds
   else if (x === 'eponge') V.boite(M, f[0], f[1]-.04, f[2]+.02, .17, .10, .05, .025, 0xffffff);
   else if (x === 'note') { V.boite(RX(TR(M, g[0]-.06, g[1]-.10, g[2]+.05), -.5), 0, 0, 0, .24, .30, .025, .008, 0xf3f0e6); }
   else if (x === 'assis') { V.cyl(M, f[0], f[1]-.03, f[2]+.05, .05, .12, .015, c); }
-  else if (x === 'veille') { const m = TR(M, f[0], f[1], f[2]+.08), q = pt(m, 0, 0, .10); V.boite(m, 0, -.05, 0, .10, .10, .16, .03, 0xe0954a); V.boule(m, 0, 0, .09, .045, 0xffe9b0, 1.2); halo(q, .8, 0xffd890, .7); const L = pt(M, 0, 0, 1.1); lumiere(L[0], L[2], 1.7, 0xffd890, .9); }
+  else if (x === 'veille') { const m = TR(M, f[0], f[1], f[2]+.08), q = pt(m, 0, 0, .10); V.boite(m, 0, -.05, 0, .10, .10, .16, .03, 0xe0954a); V.boule(m, 0, 0, .09, .045, 0xffe9b0, 1.2); halo(q, .8, 0xffd890, .7); const L = pt(M, 0, 0, 1.1); lumiere(L[0], L[2], 1.7, 0xffd890, .9, eclaire(paroisPres(p.x, p.z, 3), p.x, p.z)); }
   else if (x !== 'dort' && x !== 'vanne' && x !== 'joie' && x !== 'retient') { const m = RX(TR(M, f[0], f[1], f[2]), x ? .9 : .25); V.boite(m, 0, -.02, .01, .045, .27, .03, .012, 0xc9d3de); V.boite(m, 0, .22, .01, .12, .09, .035, .015, 0xc9d3de); }
 }
 
