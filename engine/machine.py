@@ -288,6 +288,11 @@ if WINDOWS:
         _fields_ = [("size", wintypes.DWORD), ("all", wintypes.RECT), ("free", wintypes.RECT), ("flags", wintypes.DWORD)]
 
     _k32.GetTickCount.restype = wintypes.DWORD
+    _k32.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
+    _k32.CreateFileW.restype = wintypes.HANDLE
+    _k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    _k32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                     ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
     _k32.OpenProcess.restype = wintypes.HANDLE
     _k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     _k32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -317,7 +322,6 @@ if WINDOWS:
         and the busiest engine gives the figure. Between two readings, it is their average."""
         PATH = r"\GPU Engine(*)\Utilization Percentage"
         NAME = re.compile(r"pid_(\d+)_(luid_\w+?_phys_\d+_eng_\d+)")
-        ZEROS = False  # the engines at rest are left out
 
         def __init__(self):
             self.last = None  # the last values, to know who uses the card
@@ -369,8 +373,8 @@ if WINDOWS:
             if r:
                 return None
             values = ctypes.cast(buffer, ctypes.POINTER(_CounterValue))
-            # (A brand new program has no value yet: its status is neither 0 nor 1.)
-            return [(values[i].name, values[i].value) for i in range(count.value) if values[i].status in (0, 1) and (self.ZEROS or values[i].value > 0)]
+            # (A brand new program has no value yet: its status is neither 0 nor 1. The engines at rest are left out.)
+            return [(values[i].name, values[i].value) for i in range(count.value) if values[i].status in (0, 1) and values[i].value > 0]
 
         @classmethod
         def busiest(cls, instances, ignored=()):
@@ -395,18 +399,55 @@ if WINDOWS:
                     engines[m.group(2)] = engines.get(m.group(2), 0) + value
             return out
 
-    class _Disks(_Counter):
-        """The share of the time each disk works, like "Active time" in the Task Manager; only the disks that have a letter."""
-        PATH = r"\PhysicalDisk(*)\% Idle Time"
-        NAME = re.compile(r"\d+((?: [A-Z]:)+)$")
-        ZEROS = True  # never idle: a disk flat out
+    class _Disks:
+        """The share of the time each disk works, like "Active time" in the Task Manager; only the disks that have a letter. The list is made
+        again at each reading: the "PhysicalDisk" counter of Windows keeps the one it was opened with, and never shows a disk added later."""
+
+        def __init__(self):
+            self._before = {}
+
+        @staticmethod
+        def _ask(name, code, size):
+            """What the disk "C:" or "PhysicalDrive0" answers, or None. Opened without any right and closed at once: nothing is read from it,
+            and it can still be removed."""
+            h = _k32.CreateFileW("\\\\.\\" + name, 0, 7, None, 3, 0, None)
+            if h in (None, ctypes.c_void_p(-1).value):
+                return None
+            try:
+                answer, got = ctypes.create_string_buffer(size), wintypes.DWORD()
+                return answer.raw[:got.value] if _k32.DeviceIoControl(h, code, None, 0, answer, size, ctypes.byref(got), None) else None
+            finally:
+                _k32.CloseHandle(h)
 
         @classmethod
-        def busiest(cls, instances, ignored=()):
-            if instances is None:
-                return None
-            found = ((cls.NAME.match(name), value) for name, value in instances)
-            return sorted((m.group(1).strip(), min(100.0, max(0.0, 100 - value))) for m, value in found if m)
+        def _times(cls):
+            """{number of the disk: ("D: E:", its time at rest, the time now)}, both in the unit of Windows."""
+            def number(answer, start, size):
+                return int.from_bytes(answer[start:start + size], "little")
+
+            letters, found, present = {}, {}, _k32.GetLogicalDrives()
+            for letter in (chr(65 + i) + ":" for i in range(26) if present >> i & 1):
+                kind = _k32.GetDriveTypeW(letter + "\\")  # 2: removable, 3: fixed; neither the network nor a CD
+                if kind not in (2, 3) or kind == 2 and cls._ask(letter, 0x2D0800, 8) is None:  # an empty card reader
+                    continue
+                where = cls._ask(letter, 0x560000, 8 + 24 * 8)  # the disks behind this letter; of several, the first
+                if where and len(where) >= 12 and number(where, 0, 4):
+                    letters.setdefault(number(where, 8, 4), []).append(letter)
+            for n, its in letters.items():
+                t = cls._ask(f"PhysicalDrive{n}", 0x70020, 88)
+                if t and len(t) >= 64:
+                    found[n] = " ".join(its), number(t, 32, 8), number(t, 56, 8)
+            return found
+
+        @staticmethod
+        def shares(before, after):
+            """[(name, 0 to 100)], in the order of the letters, or None. A brand new disk has no "before": it counts from the next reading."""
+            parts = ((name, rest - before[n][1], now - before[n][2]) for n, (name, rest, now) in after.items() if n in before)
+            return sorted((name, min(100.0, max(0.0, 100 - 100 * rest / time_))) for name, rest, time_ in parts if time_ > 0) or None
+
+        def read(self):
+            before, self._before = self._before, self._times()
+            return self.shares(before, self._before)
 
     def _cards():
         """{card: (bytes received, bytes sent)} since the start of the computer, for the real network cards; None when it cannot be read."""
@@ -472,7 +513,7 @@ if WINDOWS:
             return self._card.by_program(self._card.last)
 
         def disks(self):
-            return self._drives.read(())
+            return self._drives.read()
 
         def space(self, names):
             found = {name: room_left([letter + "\\" for letter in name.split()]) for name in names}  # "D: E:", one disk

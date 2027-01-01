@@ -279,9 +279,25 @@ class Pace(unittest.TestCase):
 
     @unittest.skipUnless(WINDOWS, "Windows")
     def test_disks_with_a_letter(self):
-        values = [("2 C:", 70.0), ("0 B: E:", 100.4), ("1", 5.0), ("_Total", 60.0), ("3 D:", 0.0)]
-        self.assertEqual([("B: E:", 0), ("C:", 30), ("D:", 100)], machine._Disks.busiest(values))
-        self.assertIsNone(machine._Disks.busiest(None))
+        shares = machine._Disks.shares
+        self.assertEqual([("B: E:", 0), ("C:", 30), ("D:", 100)], shares({0: ("B: E:", 500, 1000), 2: ("C:", 0, 1000), 3: ("D:", 7, 1000)},
+                                                                        {2: ("C:", 70, 1100), 0: ("B: E:", 601, 1100), 3: ("D:", 7, 1100)}))
+        self.assertIsNone(shares({}, {}))
+
+    @unittest.skipUnless(WINDOWS, "Windows")
+    def test_disk_added_or_removed_while_running(self):
+        shares, both = machine._Disks.shares, {0: ("B:", 5, 20), 1: ("A:", 0, 20)}
+        self.assertEqual([("B:", 50)], shares({0: ("B:", 0, 10)}, both))  # brand new: from the next reading
+        self.assertEqual([("A:", 0)], shares(both, {1: ("A:", 10, 30)}))
+
+    @unittest.skipUnless(WINDOWS, "Windows")
+    def test_real_disks(self):
+        d = machine._Disks()
+        self.assertIsNone(d.read())
+        time.sleep(.2)
+        for name, share in d.read() or ():
+            self.assertRegex(name, r"^[A-Z]:( [A-Z]:)*$")
+            self.assertTrue(0 <= share <= 100)
 
 
 class Uses(unittest.TestCase):
