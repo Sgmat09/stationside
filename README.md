@@ -26,6 +26,9 @@ its long tasks is written above the door. When a session needs you, its dev walk
 <td width="50%"><img src="docs/warp.webp" alt="A ship drops out of warp next to the station, flies along it, then leaves"><br><b>A passing ship</b> drops out of warp, then leaves again. Just for the pleasure.</td>
 </tr>
 <tr>
+<td colspan="2"><img src="docs/computers.webp" alt="Three small stations next door: one shuttle fetches a crate from a room, another brings one back"><br><b>Your other computers can help.</b> Each one is a small station next door. Its shuttle fetches a long computation, and brings the results back. See <a href="docs/REMOTE.md">docs/REMOTE.md</a>.</td>
+</tr>
+<tr>
 <td colspan="2"><img src="docs/red-alert.webp" alt="The whole station turns red and everyone runs back to their desk"><br><b>Red alert.</b> The computer is flat out: the station turns red, and those on a break run back to their desks.</td>
 </tr>
 </table>

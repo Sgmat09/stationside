@@ -29,6 +29,9 @@ votre bureau ; quand elle a fini, il y dépose une note.
 <td width="50%"><img src="docs/warp.webp" alt="Un vaisseau sort de distorsion près de la station, la longe, puis repart"><br><b>Un vaisseau de passage</b> sort de distorsion, puis repart. Juste pour le plaisir.</td>
 </tr>
 <tr>
+<td colspan="2"><img src="docs/computers.webp" alt="Trois petites stations voisines : une navette vient chercher une caisse dans une salle, une autre en rapporte une"><br><b>Vos autres ordinateurs peuvent aider.</b> Chacun est une petite station voisine. Sa navette vient chercher un long calcul, puis en rapporte les résultats. Voir <a href="docs/REMOTE.md">docs/REMOTE.md</a> (en anglais).</td>
+</tr>
+<tr>
 <td colspan="2"><img src="docs/red-alert.webp" alt="Toute la station devient rouge et chacun court à son poste"><br><b>Alerte rouge.</b> L'ordinateur est à fond : la station devient rouge, et ceux qui étaient en pause courent à leur poste.</td>
 </tr>
 </table>
