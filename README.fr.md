@@ -4,7 +4,7 @@
 robot par assistant ; l'avancement de ses longs travaux est écrit au-dessus de la porte. Quand une session a besoin de vous, son développeur vient à
 votre bureau ; quand elle a fini, il y dépose une note.
 
-![La station au travail : les sessions dans leurs salles, des messages portés dans le couloir, de petits drones](docs/studio.webp)
+![La station au travail : les sessions dans leurs salles, des messages portés dans le couloir, de petits drones](docs/fr/studio.webp)
 
 *[Read in English](README.md)*
 
@@ -25,18 +25,18 @@ votre bureau ; quand elle a fini, il y dépose une note.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/doors.webp" alt="Un développeur sort de sa salle, suit le couloir et passe la porte de votre bureau"><br><b>Une question pour vous.</b> Le développeur vient à votre bureau. Chaque porte montre à quoi sert sa salle.</td>
-<td width="50%"><img src="docs/warp.webp" alt="Un vaisseau sort de distorsion près de la station, la longe, puis repart"><br><b>Un vaisseau de passage</b> sort de distorsion, puis repart. Juste pour le plaisir.</td>
+<td width="50%"><img src="docs/fr/doors.webp" alt="Un développeur sort de sa salle, suit le couloir et passe la porte de votre bureau"><br><b>Une question pour vous.</b> Le développeur vient à votre bureau. Chaque porte montre à quoi sert sa salle.</td>
+<td width="50%"><img src="docs/fr/warp.webp" alt="Un vaisseau sort de distorsion près de la station, la longe, puis repart"><br><b>Un vaisseau de passage</b> sort de distorsion, puis repart. Juste pour le plaisir.</td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/computers.webp" alt="Trois petites stations voisines : une navette vient chercher une caisse dans une salle, une autre en rapporte une"><br><b>Vos autres ordinateurs peuvent aider.</b> Chacun est une petite station voisine. Sa navette vient chercher un long calcul, puis en rapporte les résultats. Voir <a href="docs/REMOTE.md">docs/REMOTE.md</a> (en anglais).</td>
+<td colspan="2"><img src="docs/fr/computers.webp" alt="Trois petites stations voisines : une navette vient chercher une caisse dans une salle, une autre en rapporte une"><br><b>Vos autres ordinateurs peuvent aider.</b> Chacun est une petite station voisine. Sa navette vient chercher un long calcul, puis en rapporte les résultats. Voir <a href="docs/REMOTE.md">docs/REMOTE.md</a> (en anglais).</td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/red-alert.webp" alt="Toute la station devient rouge et chacun court à son poste"><br><b>Alerte rouge.</b> L'ordinateur est à fond : la station devient rouge, et ceux qui étaient en pause courent à leur poste.</td>
+<td colspan="2"><img src="docs/fr/red-alert.webp" alt="Toute la station devient rouge et chacun court à son poste"><br><b>Alerte rouge.</b> L'ordinateur est à fond : la station devient rouge, et ceux qui étaient en pause courent à leur poste.</td>
 </tr>
 </table>
 
-*Filmé dans la démonstration, avec des sessions inventées (la fenêtre existe aussi en français).*
+*Filmé dans la démonstration, avec des sessions inventées.*
 
 Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie rien nulle part, sauf aux autres
 ordinateurs à vous que vous reliez vous-même, s'il y en a. Sa fenêtre
