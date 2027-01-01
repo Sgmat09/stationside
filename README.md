@@ -3,7 +3,7 @@
 **Watch your AI sessions work, as a small 3D space station.** Each session is a room. A dev sits in it with robots for its helpers; the progress of
 its long tasks is written above the door. When a session needs you, its dev walks to your desk; when it has finished, it leaves you a note there.
 
-![The studio](docs/studio.jpg)
+![The station at work: sessions in their rooms, messages carried along the corridor, small drones](docs/studio.webp)
 
 *[Lire en français](README.fr.md)*
 
@@ -19,6 +19,18 @@ its long tasks is written above the door. When a session needs you, its dev walk
   Off until you link one: [docs/REMOTE.md](docs/REMOTE.md).
 - **Sound effects and options**: gear button, top right. Sound is off until you turn it on.
 - **Yours to change**: no dependency, no build step. Edit a file of `web/` and the open window shows it.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/doors.webp" alt="A dev leaves the room, walks along the corridor and goes through the door of your desk"><br><b>A question for you.</b> The dev walks to your desk. Each door shows what its room is for.</td>
+<td width="50%"><img src="docs/warp.webp" alt="A ship drops out of warp next to the station, flies along it, then leaves"><br><b>A passing ship</b> drops out of warp, then leaves again. Just for the pleasure.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/red-alert.webp" alt="The whole station turns red and everyone runs back to their desk"><br><b>Red alert.</b> The computer is flat out: the station turns red, and those on a break run back to their desks.</td>
+</tr>
+</table>
+
+*Filmed in the demo, with made-up sessions.*
 
 Everything stays on your computer: the page is served on `127.0.0.1` behind a private address, and Stationside sends nothing anywhere, except to the other computers
 of yours that you link yourself, if any. Its window

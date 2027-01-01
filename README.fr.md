@@ -4,7 +4,7 @@
 robot par assistant ; l'avancement de ses longs travaux est écrit au-dessus de la porte. Quand une session a besoin de vous, son développeur vient à
 votre bureau ; quand elle a fini, il y dépose une note.
 
-![Le studio](docs/studio.jpg)
+![La station au travail : les sessions dans leurs salles, des messages portés dans le couloir, de petits drones](docs/studio.webp)
 
 *[Read in English](README.md)*
 
@@ -22,6 +22,18 @@ votre bureau ; quand elle a fini, il y dépose une note.
   voisine, avec sa navette. Éteint tant que vous n'en reliez pas : [docs/REMOTE.md](docs/REMOTE.md) (en anglais).
 - **Effets sonores et options** : bouton en roue dentée, en haut à droite. Le son est éteint tant que vous ne l'allumez pas.
 - **À vous de le changer** : rien à installer en plus, rien à compiler. Modifiez un fichier de `web/` et la fenêtre ouverte le montre.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/doors.webp" alt="Un développeur sort de sa salle, suit le couloir et passe la porte de votre bureau"><br><b>Une question pour vous.</b> Le développeur vient à votre bureau. Chaque porte montre à quoi sert sa salle.</td>
+<td width="50%"><img src="docs/warp.webp" alt="Un vaisseau sort de distorsion près de la station, la longe, puis repart"><br><b>Un vaisseau de passage</b> sort de distorsion, puis repart. Juste pour le plaisir.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/red-alert.webp" alt="Toute la station devient rouge et chacun court à son poste"><br><b>Alerte rouge.</b> L'ordinateur est à fond : la station devient rouge, et ceux qui étaient en pause courent à leur poste.</td>
+</tr>
+</table>
+
+*Filmé dans la démonstration, avec des sessions inventées (la fenêtre existe aussi en français).*
 
 Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie rien nulle part, sauf aux autres
 ordinateurs à vous que vous reliez vous-même, s'il y en a. Sa fenêtre
