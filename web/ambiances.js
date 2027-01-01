@@ -205,6 +205,15 @@ function pasFete(dt) {
 }
 function cachettes() { // the closest ones: sleeping rooms, archives, behind the vending machine
   const x = FETE.c, L = []; for (const s of PLAN.salles) { if (s.genre === 'session') { const e = sess(s.id); if (e && e.etat === 'repos') L.push(s.visite); } else if (s.genre === 'archives') L.push(s.rond[2]); else if (s.genre === 'cafe') L.push({ x: s.x+s.l-1.35, z: s.z+1.15 }); } return L.sort((a, b) => ABS(a.x-x)-ABS(b.x-x)).slice(0, 5); }
+// Where the robot on its rounds inspects a room from: two good steps from the door, clear of furniture and sleepers, with nothing to step over on the way
+function guet(s) {
+  const po = s.p2, x1 = s.cx+(s.cx-po.x)*.4, z1 = s.cz+(s.cz-po.z)*.4, [i0, j0] = procheLibre(s.passage.x, s.passage.z), vus = new Set([j0*G.l+i0]), file = [[i0, j0]], gens = persos.filter(p => p.vue && p.role !== 'ronde' && p.x > s.x && p.x < s.x+s.l && p.z > s.z && p.z < s.z+s.p); let note = 1e9, ou = s.passage;
+  for (let n = 0; n < file.length; n++) {
+    const [i, j] = file[n], x = G.x+(i+.5)*G.c, z = G.z+(j+.5)*G.c, k = j*G.l+i; let v = ABS(Math.hypot(x-po.x, z-po.z)-2.1)+cout[k]*.35+.15*Math.hypot(x-s.cx, z-s.cz); for (const p of gens) v += 3*Math.max(0, 1.25-Math.hypot(p.x-x, p.z-z)); if (v < note) { note = v; ou = { x, z }; }
+    for (const [a, b] of [[i+1, j], [i-1, j], [i, j+1], [i, j-1]]) { const q = b*G.l+a, u = G.x+(a+.5)*G.c, w = G.z+(b+.5)*G.c; if (vus.has(q) || bloque[q] || u < s.x+.2 || u > s.x+s.l-.2 || w < s.z+.2 || w > s.z+s.p-.2) continue; vus.add(q); file.push([a, b]); }
+  }
+  return { x: ou.x, z: ou.z, r: Math.atan2(x1-ou.x, z1-ou.z) };
+}
 const ROLES = {
   *fete(p, tant) {
     const F = equipe.filter(q => q.role === 'fete'), i = Math.max(0, F.indexOf(p)), xm = FETE.c, n0 = FETE.n, oui = () => tant() && FETE.n === n0;
@@ -220,12 +229,16 @@ const ROLES = {
   *balai(p, tant) { let k = Math.floor(p.al()*20); p.outil = 'balai'; while (tant()) { k++; const n = Math.max(3, Math.floor(PLAN.L/2.4)), u = k%(2*n), x = .9+(u < n ? u : 2*n-u)*(PLAN.L-2.6)/n, z = PLAN.zc+(k%2 ? -.75 : .80); p.geste = 'balaie'; if (!(yield* va(p, x, z, { v: .95, tant }))) break;
     if (k%5 === 0) { const r = p.r; for (let t = 0; t < 2.4 && tant(); t += p.dt) { p.r = r+TAU*2*doux(0, 2.4, t); p.y = ABS(S(t*7))*.08; yield; } p.y = 0; p.r = r; } else yield* attendre(p, .5, tant); } p.geste = null; p.outil = null; },
   *libre(p, tant) { if (yield* va(p, BF.x+(p.rang%2 ? .45 : -.45), BF.z+1.40, { v: 1.6, tant })) { yield* tourner(p, Math.PI); while (tant()) { p.geste = BF.fete > 0 ? 'leve' : null; yield; } } },
-  // The night round: from door to door, the lamp sweeps each room
+  // The night round: from door to door; he lights each one, opens it, goes in, sweeps the room with his torch and comes out. At the end, the lower deck.
   *ronde(p, tant) {
-    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const P = PLAN.salles.filter(s => !s.pont).map(s => ({ x: s.x+s.porte, z: s.haut ? PROF+1.75 : PROF+COULOIR-1.35, r: s.haut ? Math.PI : 0 })).sort((a, b) => a.x-b.x); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
-    const regarde = function* (d, a) { for (let t = 0; t < d && tant(); t += p.dt) { p.balaye = a*S(t/d*TAU)*doux(0, .5, t); yield; } p.balaye = 0; };
-    while (tant()) { const q = P[i], net = p.net; if (!(yield* va(p, q.x, q.z, { v: .95, tant }))) break; if (net) p.r = q.r; yield* tourner(p, q.r, 4); yield* regarde(5.2, .62); i += sens;
-      if (i >= P.length || i < 0) { sens = -sens; i = borne(i, 0, P.length-1); const a = salle('#quartiers').entree, b = salle('#machines').entree; if (yield* aller(p, (a.x+b.x)/2, a.z, { v: .95, tant })) for (const r of [-Math.PI/2, Math.PI/2]) { yield* tourner(p, r, 4); yield* regarde(3.2, .5); } } } p.geste = null; p.outil = null;
+    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const devant = s => s.pont ? { s, x: jonction(), z: s.entree.z, r: s.entree.r } : { s, x: s.x+s.porte, z: s.haut ? PROF+1.75 : PROF+COULOIR-1.35, r: s.haut ? Math.PI : 0 };
+    const P = PLAN.salles.filter(s => !s.pont).map(devant).sort((a, b) => a.x-b.x), bas = [salle('#quartiers'), salle('#machines')].map(devant); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
+    const regarde = function* (d, a) { for (let t = 0; t < d && tant(); t += p.dt) { p.balaye = a*S(t/d*TAU)*doux(0, .4, t)*(1-doux(d-.3, d, t)); yield; } p.balaye = 0; };
+    const inspecte = function* (q) {
+      const net = p.net; if (!(yield* va(p, q.x, q.z, { v: 1.05, tant }))) return false; if (net) p.r = q.r; yield* tourner(p, q.r, 4); yield* regarde(1.1, .22); const ou = guet(q.s);
+      if (!(yield* aller(p, ou.x, ou.z, { v: 1.15, tant }))) return false; yield* tourner(p, ou.r, 4); yield* regarde(3, .75); return yield* aller(p, q.x, q.z, { v: 1.15, tant });
+    };
+    while (tant()) { if (!(yield* inspecte(P[i]))) break; i += sens; if (i >= P.length || i < 0) { sens = -sens; i = borne(i, 0, P.length-1); for (const q of bas) if (!(yield* inspecte(q))) break; } } p.geste = null; p.outil = null;
   },
   // The bustle: crates and tools between the engine room and the rooms at work
   *porteur(p, tant) {

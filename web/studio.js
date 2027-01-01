@@ -710,8 +710,8 @@ function salleArchives(s) {
 }
 function caisseEn(d, m, hex, k = 1) { d.boite(m, 0, 0, 0, .44*k, .34*k, .38*k, .03, hex); d.boite(m, 0, .34*k, 0, .46*k, .05*k, .40*k, .02, nuance(hex, .72)); d.boite(m, 0, .11*k, .19*k, .2*k, .12*k, .02, .006, 0xf3f0e6); for (const a of [-1, 1]) d.boite(m, a*.17*k, 0, 0, .035*k, .345*k, .395*k, .01, nuance(hex, .6)); }
 function salleEteinte(s) { // sleep pods: one per resting session
-  const M = repere(s), l = s.l; sol(s, 0x55647a, 6); const n = PLAN.nEteintes, c = Math.max(4, Math.ceil(n/3)), pas = (l-.7)/c; s.capsules = [];
-  for (let i = 0; i < n; i++) { const r = Math.floor(i/c), x = .35+pas*(i%c+.5), z = 1.35+r*1.42, k = Math.min(.82, pas-.12); D.boite(M, x, 0, z, k, .30, 1.08, .06, 0x6d7d92); D.boite(M, x, .28, z, k*.84, .06, .92, .03, 0xc9d3de); D.boite(M, x, .33, z+.06, k*.6, .10, .62, .05, 0x54719a, { fin: 1 }); D.boite(M, x, .33, z-.32, k*.46, .09, .2, .04, 0xe8edf2, { fin: 1 }); D.boule(M, x, .44, z-.3, .105, [0xf1c7a2, 0xd99f74, 0x9c6644, 0xe5b48a][i%4]); D.boule(M, x, .46, z-.34, .11, [0x2b1d18, 0x5a3722, 0xc98f45, 0x15161b][(i*7)%4]);
+  const M = repere(s), l = s.l; sol(s, 0x55647a, 6); const n = PLAN.nEteintes, a = s.porte-.5, b = s.porte+.5, pas = (l-.15-b)/3, serre = n > 12; s.capsules = [];   // one column left of the door, three on its right: an aisle straight ahead, so that one can come in
+  for (let i = 0; i < n; i++) { const r = i >> 2, q = i%4, x = q ? b+pas*(q-.5) : (a+.15)/2, z = serre ? .95+r*1.2 : 1.35+r*1.42, k = Math.min(.82, pas-.12, a-.23); D.boite(M, x, 0, z, k, .30, 1.08, .06, 0x6d7d92); D.boite(M, x, .28, z, k*.84, .06, .92, .03, 0xc9d3de); D.boite(M, x, .33, z+.06, k*.6, .10, .62, .05, 0x54719a, { fin: 1 }); D.boite(M, x, .33, z-.32, k*.46, .09, .2, .04, 0xe8edf2, { fin: 1 }); D.boule(M, x, .44, z-.3, .105, [0xf1c7a2, 0xd99f74, 0x9c6644, 0xe5b48a][i%4]); D.boule(M, x, .46, z-.34, .11, [0x2b1d18, 0x5a3722, 0xc98f45, 0x15161b][(i*7)%4]);
     vitres.boite(M, x, .33, z, k*.9, .34, .98, .15, 0x8fc4ff, { e: .16, fin: 1 }); s.capsules.push(pt(M, x+k*.36, .36, z+.5)); obstacle(s.x+x-k/2, s.z+z-.54, s.x+x+k/2, s.z+z+.54); }
 }
 function couloir() {
