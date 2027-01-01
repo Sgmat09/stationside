@@ -63,13 +63,14 @@ const OPTIONS = (() => {
   function line(o) {
     const row = el('div', { className: 'opt' }), name = 'opt-'+o.key; row.append(el('label', { htmlFor: name, textContent: o.label })); let i, said = () => {}, b = null; const shown = v => o.key === 'title' ? named(v) : v ?? '';
     if (o.kind === 'switch') { i = el('input', { type: 'checkbox' }); i.onchange = () => { save(o.key, i.checked); if (o.key === 'sound.on' && i.checked) listen('finished'); }; }
-    else if (o.kind === 'choice') { i = el('select'); for (const [c, t] of o.choices()) i.append(el('option', { value: c, textContent: t })); i.onchange = () => save(o.key, i.value); }
+    else if (o.kind === 'choice') { i = el('select'); i.onchange = () => save(o.key, i.value); }
     else if (o.kind === 'range') { const out = el('output'); i = el('input', { type: 'range', min: o.min, max: o.max, step: o.step }); said = v => { out.textContent = o.show(v); }; i.oninput = () => said(+i.value); i.onchange = () => { save(o.key, +i.value); if (o.key === 'sound.volume') listen('finished'); }; row.append(out); }
     else if (o.kind === 'number') { i = el('input', { type: 'number', min: o.min, max: o.max }); i.onchange = () => { const n = Math.round(+i.value); if (i.value && n >= o.min && n <= o.max) { i.value = n; save(o.key, n); } else { i.value = get(o.key); tell(T`“${o.label}”: between ${o.min} and ${o.max}`); } }; }
     else { i = el('input', { type: 'text', maxLength: 40 }); i.onchange = () => { const w = i.value.trim(); save(o.key, o.key === 'title' && (!w || w === T('The studio')) ? 'The studio' : w); i.value = shown(get(o.key)); }; }
     i.id = name; i.addEventListener('blur', () => setTimeout(refresh)); if (o.test && o.kind === 'switch') { b = el('button', { type: 'button', className: 'try', title: T('Listen'), textContent: '♪' }); b.setAttribute('aria-label', T('Listen')+' : '+o.label); b.onclick = () => SOUND.play(o.test, true); row.append(b); }
     row.append(i); rows.push(() => {   // brings the line up to date without rebuilding it, and never under the hand of the human
       const v = get(o.key), off = !!o.needs && !get(o.needs); row.classList.toggle('off', off); i.disabled = off; if (b) b.disabled = off;
+      if (o.kind === 'choice' && document.activeElement !== i) { const all = o.choices(), s = JSON.stringify(all); if (i.dataset.choices !== s) { i.dataset.choices = s; i.replaceChildren(...all.map(([c, t]) => el('option', { value: c, textContent: t }))); } }   // those of this computer only come with the first reading
       if (o.kind === 'switch') i.checked = !!v; else if (!(o.kind === 'range' ? held : document.activeElement === i)) { i.value = shown(v); said(v); }
     });
     return o.help ? [row, el('small', { textContent: o.help })] : [row];
