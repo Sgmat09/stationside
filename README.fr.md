@@ -45,7 +45,7 @@ fenêtre. (Avec `"window": "browser"`, c'est un onglet de votre navigateur habit
 
 ## Démarrer
 
-Il faut [Python](https://www.python.org/downloads/) 3.9 ou plus récent et un navigateur ; de préférence Edge, Chrome, Chromium ou Brave (fenêtre à part).
+Il faut [Python](https://www.python.org/downloads/) 3.9 ou plus récent et un navigateur ; de préférence Edge, Chrome, Chromium ou Brave (fenêtre à part ; les options permettent de choisir).
 
 ```
 python studio.py --demo      des sessions inventées, pour voir

@@ -476,7 +476,7 @@ class Settings(Base):
         config.change(s, {'sound': {'on': True}, 'yellow_alert': 40}, path)
         self.assertEqual((s['sound']['on'], s['sound']['volume'], s['yellow_alert'], config.read_json(path)['home']), (True, .2, 40, 'kept'))
         before = config.read_json(path)
-        for wrong in ({}, {'home': '/x'}, {'port': 1}, {'yellow_alert': 'a'}, {'red_alert': 900}, {'sound': 3}, {'sound': {'volume': 7}}, {'sound': {'on': 'yes'}}, {'sources': {'reports': 'no'}}, {'engine_room': {'disks': 1}}, {'engine_room': 2}, {'x': 1}, [], None):
+        for wrong in ({}, {'home': '/x'}, {'port': 1}, {'yellow_alert': 'a'}, {'red_alert': 900}, {'sound': 3}, {'sound': {'volume': 7}}, {'sound': {'on': 'yes'}}, {'sources': {'reports': 'no'}}, {'engine_room': {'disks': 1}}, {'engine_room': 2}, {'browser': 'C:/x.exe'}, {'browser': 1}, {'window': 'none'}, {'x': 1}, [], None):
             with self.assertRaises(ValueError, msg=wrong):
                 config.change(s, wrong, path)
         self.assertEqual(config.read_json(path), before)
@@ -491,9 +491,9 @@ class Settings(Base):
 
     def test_wrong_file(self):
         path = os.path.join(self.home, 'settings.json')
-        config.write_json(path, {'window': 'x', 'sources': {'claude_code': 'no'}, 'sound': {'volume': 9}, 'max_rooms': 5})
+        config.write_json(path, {'window': 'x', 'browser': 'firefox', 'sources': {'claude_code': 'no'}, 'sound': {'volume': 9}, 'max_rooms': 5})
         s, d = config.load(path), config.read_json(os.path.join(ROOT, 'settings.example.json'))
-        self.assertEqual((len(s['problems']), s['window'], s['sources'], s['sound'], s['max_rooms']), (3, 'app', d['sources'], d['sound'], 5))
+        self.assertEqual((len(s['problems']), s['window'], s['browser'], s['sources'], s['sound'], s['max_rooms']), (4, 'app', 'auto', d['sources'], d['sound'], 5))
 
     def test_example_and_page_agree(self):
         d = config.read_json(os.path.join(ROOT, 'settings.example.json'))

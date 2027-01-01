@@ -270,7 +270,8 @@ class Engine:
 
     def public_settings(self):
         shown = {k: v for k, v in self.settings.items() if k not in ('home', 'port', 'window', 'problems', 'computers')}  # an address is not to be shown
-        return dict(shown, computers=len(self.settings['computers']), languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt')
+        return dict(shown, computers=len(self.settings['computers']), languages=texts.available(), language_used=texts.code, can_reserve=os.name == 'nt',
+                    browsers=list(self.window.browsers) if self.window else [])
 
     def room(self, now, x):
         i, state = x['id'], x['state']

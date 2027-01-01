@@ -13,8 +13,9 @@ import threading
 import time
 import webbrowser
 
-from .config import read_json, write_json
+from .config import BROWSERS, read_json, write_json
 from .processes import MAC, WINDOWS, descendants, snapshot
+from .texts import t
 
 COMPACT = 440, 170  # what the page sees, in points
 GAP = 12
@@ -28,25 +29,23 @@ INSIDE = ["--proxy-server=127.0.0.1:9", "--disable-features=MediaRouter,msImplic
           "msSingleSignOnOSForPrimaryAccountIsShared"]
 
 
-def find_browser():
-    """The path of a browser that can open a bare window, or None."""
+def find_browsers():
+    """The browsers of this computer that can open a bare window, {name: path}. The first one is the automatic choice."""
     if WINDOWS:
-        places = [os.environ.get(v) for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
-        for program in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe",
-                        r"BraveSoftware\Brave-Browser\Application\brave.exe", r"Chromium\Application\chrome.exe"):
-            for place in filter(None, places):
-                if os.path.isfile(os.path.join(place, program)):
-                    return os.path.join(place, program)
-        return None
-    if MAC:
-        for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"):
-            for place in ("/Applications", os.path.expanduser("~/Applications")):
-                path = f"{place}/{name}.app/Contents/MacOS/{name}"
-                if os.path.isfile(path):
-                    return path
-        return None
-    return next(filter(None, map(shutil.which, ("google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable",
-                                                "brave-browser", "brave", "chromium", "chromium-browser"))), None)
+        places = [p for p in map(os.environ.get, ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")) if p]
+        known = {"edge": r"Microsoft\Edge\Application\msedge.exe", "chrome": r"Google\Chrome\Application\chrome.exe",
+                 "brave": r"BraveSoftware\Brave-Browser\Application\brave.exe", "chromium": r"Chromium\Application\chrome.exe"}
+        paths = {name: [os.path.join(place, program) for place in places] for name, program in known.items()}
+    elif MAC:
+        known = {"chrome": "Google Chrome", "edge": "Microsoft Edge", "brave": "Brave Browser", "chromium": "Chromium"}
+        paths = {name: [f"{place}/{app}.app/Contents/MacOS/{app}" for place in ("/Applications", os.path.expanduser("~/Applications"))]
+                 for name, app in known.items()}
+    else:
+        known = {"chrome": ("google-chrome", "google-chrome-stable"), "edge": ("microsoft-edge", "microsoft-edge-stable"),
+                 "brave": ("brave-browser", "brave"), "chromium": ("chromium", "chromium-browser")}
+        paths = {name: [p for p in map(shutil.which, programs) if p] for name, programs in known.items()}
+    found = {name: next(filter(os.path.isfile, where), None) for name, where in paths.items()}
+    return {name: path for name, path in found.items() if path}
 
 
 def _is_place(p):
@@ -62,12 +61,22 @@ class Window:
         self.address, self.kind = address, settings.get("window", "app")
         if self.kind not in ("app", "browser", "none"):
             self.kind = "app"
-        self._browser = find_browser() if self.kind == "app" else None
-        if self.kind == "app" and not self._browser:
-            self.kind = "browser"
-        self._profile = _profile_for(self._browser, home) if self._browser else None
         self._memory = os.path.join(home, "window.json")
         r = read_json(self._memory, {})
+        self.browsers = find_browsers() if self.kind == "app" else {}  # what the options offer; a change counts at the next opening
+        wanted, usual = settings.get("browser", "auto"), next(iter(self.browsers), None)
+        if self.kind == "app" and wanted in BROWSERS and wanted not in self.browsers:
+            settings.setdefault("problems", []).append(t("{0} was not found on this computer: another browser is used", BROWSERS[wanted]))
+        name = wanted if wanted in self.browsers else usual
+        if self.kind == "app" and not name:
+            self.kind = "browser"
+        self._browser = self.browsers.get(name)
+        # Each browser has its own profile: one may refuse, or damage, that of another. The folder "browser" belongs to the first one that used it
+        # (when nothing says which: the automatic choice, the only one there was at first).
+        self._first = r.get("browser") if r.get("browser") in BROWSERS else usual if os.path.isdir(os.path.join(home, "browser")) else name
+        self._profiles = [os.path.join(os.path.abspath(home), f) for f in ("browser", *("browser-" + b for b in BROWSERS))]
+        self._profiles += [_profile_for(path, self._profiles[0]) for path in self.browsers.values()]  # (those of snaps are elsewhere)
+        self._profile = _profile_for(self._browser, self._profiles[0] + ("" if name == self._first else "-" + name)) if name else None
         self.mode = "compact" if self.can_compact and r.get("mode") == "compact" else "full"
         self._full, self._small = (r.get(n) if _is_place(r.get(n)) else None for n in ("full", "compact"))
         self._maximized = r.get("maximized") is True
@@ -157,6 +166,7 @@ class Window:
 
     def _prepare_profile(self):
         """A new profile must neither welcome the human, nor sign in, nor stay in the background."""
+        self._save()  # whose profile it is
         if os.path.exists(os.path.join(self._profile, "Local State")):
             return
         write_json(os.path.join(self._profile, "Local State"), {
@@ -167,13 +177,13 @@ class Window:
             "search": {"suggest_enabled": False}, "autofill": {"profile_enabled": False, "credit_card_enabled": False}})
 
     def _stop_leftover(self):
-        """A browser that still holds our profile after a crash would show a dead address. Only ours: the profile says so."""
-        flag = f"--user-data-dir={self._profile}".lower()
+        """A browser that still holds one of our profiles after a crash would show a dead address. Only ours: the profile says so."""
+        flags = [f"--user-data-dir={p} ".lower() for p in {self._profile, *self._profiles}]
         for p in snapshot().values():
             if p.pid == os.getpid() or not any(n in p.name.lower() for n in ("edge", "chrom", "brave")):
                 continue
             command = p.command.lower().replace('"', "") + " "
-            if flag + " " in command and "--type=" not in command:
+            if any(f in command for f in flags) and "--type=" not in command:
                 try:
                     os.kill(p.pid, signal.SIGTERM)
                     time.sleep(0.5)
@@ -285,7 +295,7 @@ class Window:
 
     def _save(self):
         try:
-            write_json(self._memory, dict(mode=self.mode, full=self._full, compact=self._small, maximized=self._maximized))
+            write_json(self._memory, dict(mode=self.mode, full=self._full, compact=self._small, maximized=self._maximized, browser=self._first))
         except OSError:  # a full disk must not close the window
             pass
 
@@ -331,8 +341,7 @@ class Window:
         return round(16 * scale), round(40 * scale)
 
 
-def _profile_for(browser, home):
-    profile = os.path.join(os.path.abspath(home), "browser")
+def _profile_for(browser, profile):
     if not WINDOWS and not MAC:
         # A snap may not read the hidden folders of the home folder: its own folder, then.
         name = "chromium" if "chromium" in os.path.basename(browser) else os.path.basename(browser)

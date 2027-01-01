@@ -9,6 +9,7 @@ from .texts import t
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMITS = {'yellow_alert': (5, 100), 'red_alert': (5, 100), 'max_rooms': (1, 12), 'sleep_after_hours': (1, 720), 'archive_days': (1, 90),
           'night_after_minutes': (1, 1440), 'away_after_minutes': (1, 1440), 'port': (0, 65535)}
+BROWSERS = {'edge': 'Microsoft Edge', 'chrome': 'Google Chrome', 'brave': 'Brave', 'chromium': 'Chromium'}  # those that can open a bare window
 
 
 def read_json(path, default=None):
@@ -65,7 +66,8 @@ def load(path=None):
             problems.append(t('Wrong value for the setting {0}', k))
         else:
             s[k] = {**default[k], **v} if isinstance(v, dict) else v
-    for k, good in (('sound', _sound), ('sources', _switches), ('engine_room', _switches), ('window', ('app', 'browser', 'none').__contains__), ('computers', good_computers)):
+    for k, good in (('sound', _sound), ('sources', _switches), ('engine_room', _switches), ('window', ('app', 'browser', 'none').__contains__),
+                    ('browser', ('auto', *BROWSERS).__contains__), ('computers', good_computers)):
         if not good(s[k]):
             problems.append(t('Wrong value for the setting {0}', k))
             s[k] = default[k]
@@ -81,12 +83,12 @@ def home(settings=None):
     return os.path.abspath(os.path.expanduser(d))
 
 
-FROM_THE_PAGE = ('language', 'title', 'badge', 'yellow_alert', 'red_alert', 'max_rooms', 'sleep_after_hours', 'archive_days', 'night_after_minutes',
+FROM_THE_PAGE = ('language', 'browser', 'title', 'badge', 'yellow_alert', 'red_alert', 'max_rooms', 'sleep_after_hours', 'archive_days', 'night_after_minutes',
                  'away_after_minutes', 'sources', 'sound', 'engine_room', 'reserve_computer', 'use_computers')  # never `computers`: programs run there
 
 
 def change(settings, values, path=None, by_hand=False):
-    """Changes made in the window: checked, saved in settings.json (whose other keys stay as they are), then used at once. by_hand: by remote.py, from a terminal."""
+    """Changes made in the window: checked, saved in settings.json (whose other keys stay as they are), then used at once (`browser`: at the next opening). by_hand: by remote.py, from a terminal."""
     path = path or path_of_settings()
     if not isinstance(values, dict) or not values or any(k not in FROM_THE_PAGE for k in values if not (by_hand and k == 'computers')):
         raise ValueError(t('Unknown setting in settings.json: {0}', next(iter(values), '') if isinstance(values, dict) else ''))

@@ -79,6 +79,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   playing,                 // a full-screen program is in front: the page freezes to leave it the graphics card
   settings: {…},           // as in settings.json, plus languages: the codes available, and can_reserve: the computer can be reserved here,
                            // and computers: how many are linked (their addresses are never sent to the page)
+                           // and browsers: those found here that can open the window, the automatic choice first; [] when a tab was asked for, or none was found
   pc: { cpu, gpu, memory,  // 0 to 100; gpu may be null
         disks: [{ name, load, free, total }],   // "C:" or "sda"; 0 to 100: the share of the time it works. Empty when unknown (always, on macOS);
                                       // free, total: bytes, null when unknown
@@ -109,7 +110,7 @@ worked out by the engine, `announced` keeps the one the session gave. `no_dev`: 
 
 `POST action` → `{ ok, error }`: `{do:"reserve", seconds}` (null: until released) · `{do:"release"}` · `{do:"schedule", from:"20:00", to:"23:00",
 days:[0..6]}` (0: Monday; empty: next time only) · `{do:"unschedule", id}` · `{do:"compact"}` · `{do:"expand"}` · `{do:"folder"}` ·
-`{do:"settings", values:{…}}` (keys of `settings.json`; saved there and used at once).
+`{do:"settings", values:{…}}` (keys of `settings.json`; saved there and used at once, except `browser`: the next time the studio opens).
 
 `{do:"seen", notes:{id: date}}`: these notes have been looked at; a newer note of the same session stays.
 

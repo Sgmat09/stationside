@@ -3,6 +3,10 @@
 'use strict';
 const OPTIONS = (() => {
   const nameOf = c => { if (c === 'auto') return T('Same as the computer'); try { const n = new Intl.DisplayNames([c], { type: 'language' }).of(c); return n[0].toUpperCase()+n.slice(1); } catch { return c; } };
+  const BROWSERS = { edge: 'Edge', chrome: 'Chrome', brave: 'Brave', chromium: 'Chromium' }, browserName = b => BROWSERS[b] || b;
+  function browserChoices() {   // those of this computer, and the chosen one even when it has gone
+    const found = CONTRACT.settings.browsers, mine = CONTRACT.settings.browser || 'auto'; return [['auto', T`Automatic (${browserName(found[0])})`], ...found.map(b => [b, browserName(b)]), ...(mine === 'auto' || found.includes(mine) ? [] : [[mine, T`${browserName(mine)} (not found)`]])];
+  }
   const list = () => [
     [T('Sound'), [
       { key: 'sound.on', kind: 'switch', label: T('Sound effects') },
@@ -18,6 +22,7 @@ const OPTIONS = (() => {
       { key: 'red_alert', kind: 'range', label: T('Red alert from'), min: 5, max: 100, step: 5, show: v => v+' %' }]],
     [T('Display'), [
       { key: 'language', kind: 'choice', label: T('Language'), choices: () => ['auto', ...(CONTRACT.settings.languages || ['en'])].map(c => [c, nameOf(c)]) },
+      ...((CONTRACT.settings.browsers || []).length ? [{ key: 'browser', kind: 'choice', label: T('Browser'), choices: browserChoices, help: T('That of this window, from the next time the studio opens.') }] : []),
       { key: 'title', kind: 'text', label: T('Name of the studio') },
       { key: 'badge', kind: 'text', label: T('Small word before the name') },
       { key: 'max_rooms', kind: 'range', label: T('Rooms at most'), min: 1, max: 12, step: 1, show: v => v }]],

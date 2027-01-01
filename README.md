@@ -42,7 +42,7 @@ does with any window. (With `"window": "browser"`, it is a tab of your usual bro
 
 ## Start
 
-You need [Python](https://www.python.org/downloads/) 3.9 or later and a browser; best with Edge, Chrome, Chromium or Brave (a window of its own).
+You need [Python](https://www.python.org/downloads/) 3.9 or later and a browser; best with Edge, Chrome, Chromium or Brave (a window of its own; the options choose which).
 
 ```
 python studio.py --demo      made-up sessions, to see it live

@@ -5,6 +5,7 @@
   "home": "",
   "port": 0,
   "window": "app",
+  "browser": "auto",
   "yellow_alert": 55,
   "red_alert": 85,
   "max_rooms": 12,

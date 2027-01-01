@@ -87,6 +87,7 @@
  "The file settings.json cannot be read: is a comma or a quote missing?": "Le fichier settings.json est illisible : manque-t-il une virgule ou un guillemet ?",
  "Unknown setting in settings.json: {0}": "Réglage inconnu dans settings.json : {0}",
  "Wrong value for the setting {0}": "Mauvaise valeur pour le réglage {0}",
+ "{0} was not found on this computer: another browser is used": "{0} est introuvable sur cet ordinateur : un autre navigateur est utilisé",
  "The file settings.json cannot be read, correct it first": "Le fichier settings.json est illisible, corrigez-le d’abord",
  "Task": "Tâche",
  "No answer: off, asleep, or not on this network.": "Pas de réponse : éteint, en veille, ou pas sur ce réseau.",

@@ -14,7 +14,7 @@ const CONTRACT = (() => {
     put, pending,
     settings: { language: 'auto', title: 'The studio', badge: '', yellow_alert: 55, red_alert: 85, max_rooms: 12, sleep_after_hours: 24, archive_days: 14, night_after_minutes: 20, away_after_minutes: 10,
       sources: { reports: true, claude_code: true }, sound: { on: false, volume: .5, alerts: true, waiting: true, finished: true, messages: true, arrivals: true, ambience: false },
-      engine_room: { processor: true, graphics: true, memory: true, disks: true, space: true, network: true }, reserve_computer: true, can_reserve: true, use_computers: true, computers: 0 },   // until the engine gives them; the page opened as a file keeps these
+      engine_room: { processor: true, graphics: true, memory: true, disks: true, space: true, network: true }, reserve_computer: true, can_reserve: true, use_computers: true, computers: 0, browser: 'auto', browsers: ['edge', 'chrome'] },   // until the engine gives them; the page opened as a file keeps these
     read(s) {
       const p = obj(s.pc), b = p.back; CONTRACT.settings = obj(s.settings); for (const [k, v] of pending) CONTRACT.settings = put(CONTRACT.settings, k, v);
       return { version: s.version, mode: s.mode === 'compact' ? 'reduit' : 'grand', reductible: s.can_compact !== false, maintenant: s.now, heure: s.clock, enJeu: !!s.playing, caches: s.hidden, avis: s.notice,

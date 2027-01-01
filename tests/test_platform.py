@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from datetime import datetime
 from unittest import mock
@@ -353,12 +354,86 @@ class Windows(unittest.TestCase):
             self.assertEqual((True, False, False, "full", set()), (w.is_open(), w.tracked, w.can_compact, w.mode, w.pids()))
             w.close()
             opened.assert_not_called()
-            with mock.patch.object(window, "find_browser", return_value=None):
+            with mock.patch.object(window, "find_browsers", return_value={}):
                 w = window.Window(lambda: "http://127.0.0.1:1/", home, {"window": "app"})
                 w.open()
             opened.assert_called_once_with("http://127.0.0.1:1/")
             self.assertEqual("browser", w.kind)
             self.assertEqual([], os.listdir(home))
+
+    def made(self, home, found, **settings):
+        with mock.patch.object(window, "find_browsers", return_value={b: "/there/" + b for b in found}):
+            return window.Window(lambda: "http://127.0.0.1:1/", home, settings)
+
+    def test_which_browser(self):
+        with tempfile.TemporaryDirectory() as home:
+            for wanted, used in ("auto", "edge"), ("edge", "edge"), ("chrome", "chrome"), ("brave", "edge"):
+                w = self.made(home, ("edge", "chrome"), browser=wanted)
+                self.assertEqual(("/there/" + used, ["edge", "chrome"]), (w._browser, list(w.browsers)))
+            s = {"window": "app", "browser": "brave", "problems": []}
+            with mock.patch.object(window, "find_browsers", return_value={"chrome": "/there/chrome"}):
+                window.Window(lambda: "", home, s)
+            self.assertEqual(1, len(s["problems"]))
+            self.assertIn("Brave", s["problems"][0])
+            s = {"window": "browser", "browser": "brave", "problems": []}  # a tab: nothing to choose, nothing to say
+            with mock.patch.object(window, "find_browsers", return_value={"chrome": "/there/chrome"}):
+                w = window.Window(lambda: "", home, s)
+            self.assertEqual(({}, None, []), (w.browsers, w._browser, s["problems"]))
+
+    def test_one_profile_each(self):
+        with tempfile.TemporaryDirectory() as home:
+            def folder(*found, **settings):
+                w = self.made(home, found, **settings)
+                w._prepare_profile()
+                self.assertTrue(os.path.isfile(os.path.join(w._profile, "Local State")))
+                return os.path.relpath(w._profile, home)
+            self.assertEqual("browser", folder("chrome"))
+            self.assertEqual("browser-edge", folder("edge", "chrome"))  # Edge was installed since: the first folder stays that of Chrome
+            self.assertEqual("browser", folder("edge", "chrome", browser="chrome"))
+            self.assertEqual("browser-brave", folder("edge", "chrome", "brave", browser="brave"))
+            os.remove(os.path.join(home, "window.json"))  # as an older version left it: the automatic choice
+            self.assertEqual("browser-chrome", folder("edge", "chrome", browser="chrome"))
+            self.assertEqual("browser", folder("edge", "chrome"))
+        with tempfile.TemporaryDirectory() as home:
+            self.assertEqual("browser", folder("edge", "chrome", browser="chrome"))
+            self.assertEqual("browser-edge", folder("edge", "chrome"))
+
+    def test_leftover(self):
+        """After a crash, a browser of ours is stopped even when another one was chosen since; those of the human never are."""
+        with tempfile.TemporaryDirectory() as home:
+            w = self.made(home, ("edge", "chrome"), browser="chrome")
+            ours = os.path.join(os.path.abspath(home), "browser")
+            program = lambda pid, name, command: types.SimpleNamespace(pid=pid, name=name, command=command)
+            all = [program(1, "msedge.exe", f'msedge.exe "--user-data-dir={ours}-edge" --x'), program(2, "chrome.exe", f"chrome.exe --user-data-dir={ours}"),
+                   program(3, "msedge.exe", f"msedge.exe --type=gpu --user-data-dir={ours}-edge --x"), program(4, "msedge.exe", "msedge.exe"),
+                   program(5, "chrome.exe", f"chrome.exe --user-data-dir={ours}-of-somebody --x"), program(6, "notepad.exe", f"x --user-data-dir={ours} ")]
+            self.assertEqual([1, 2], self.stopped(w, all))
+
+    def stopped(self, w, all):
+        with mock.patch.object(window, "snapshot", return_value={p.pid: p for p in all}), mock.patch.object(window.os, "kill") as kill, \
+                mock.patch.object(window.os, "getpid", return_value=0), mock.patch.object(window.time, "sleep"):
+            w._stop_leftover()
+        return [c.args[0] for c in kill.call_args_list]
+
+    def test_leftover_of_a_snap(self):
+        """Linux: the profile of a snap is not in our folder, and is still known once another browser is chosen."""
+        snap, there = os.path.join(os.path.expanduser("~/snap/chromium/common"), "stationside"), os.path.exists
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(window, "WINDOWS", False), mock.patch.object(window, "MAC", False), \
+                mock.patch.object(window.os.path, "exists", lambda p: p == "/snap/bin/chromium" or there(p)), \
+                mock.patch.object(window, "find_browsers", return_value={"chrome": "/usr/bin/google-chrome", "chromium": "/snap/bin/chromium"}):
+            self.assertEqual(snap, window.Window(lambda: "", home, {"browser": "chromium"})._profile)
+            w = window.Window(lambda: "", home, {"browser": "chrome"})
+            self.assertEqual([7], self.stopped(w, [types.SimpleNamespace(pid=7, name="chrome", command=f"/snap/chromium/1/chrome --user-data-dir={snap} --x")]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_found_on_windows(self):
+        with tempfile.TemporaryDirectory() as d:
+            there = {"chrome": r"a\Google\Chrome\Application\chrome.exe", "brave": r"b\BraveSoftware\Brave-Browser\Application\brave.exe"}
+            for p in there.values():
+                os.makedirs(os.path.join(d, os.path.dirname(p)))
+                open(os.path.join(d, p), "w").close()
+            with mock.patch.dict(os.environ, {"ProgramFiles": d + r"\a", "ProgramFiles(x86)": d + r"\c", "LOCALAPPDATA": d + r"\b"}):
+                self.assertEqual({b: os.path.join(d, p) for b, p in there.items()}, window.find_browsers())
 
 
 class Choices(unittest.TestCase):

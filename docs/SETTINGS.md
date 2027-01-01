@@ -10,6 +10,7 @@ The gear button of the window changes most of them. By hand: create `settings.js
 | `home` | `""` | Folder of the reports and of the memory; empty: `~/.stationside` |
 | `port` | `0` | Port on 127.0.0.1; 0: a free one, kept from one time to the next |
 | `window` | `"app"` | `"app"`: a window of its own (Edge, Chrome, Chromium, Brave) · `"browser"`: a tab of your usual browser · `"none"`: only the address |
+| `browser` | `"auto"` | The browser of the window of its own: `"edge"`, `"chrome"`, `"brave"` or `"chromium"`; `"auto"`: the first one found (on Windows Edge, elsewhere Chrome, then the others). Counts the next time the studio opens; if it is not there, the automatic choice is used and the window says so. Each browser has its own profile. Another one (Firefox…): `"window": "browser"` |
 | `yellow_alert`, `red_alert` | `55`, `85` | Load of the processor or graphics card, in %, over twenty seconds |
 | `max_rooms` | `12` | Rooms at most (12 is the most the station holds) |
 | `sleep_after_hours` | `24` | A session silent for that long goes to the dark room |
