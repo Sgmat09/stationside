@@ -148,7 +148,7 @@ BUILDERS = re.compile(r'(msbuild|vbcscompiler|csc|rustc|cl|link|lld|ld|clang|cla
                       r'|pdflatex|xelatex|latexmk)$')
 DRAWERS = re.compile(r'(blender|magick|ffmpeg|ffprobe|inkscape|gimp|krita|povray|manim|aseprite|rsvg-convert)')
 SIMULATORS = re.compile(r'(gazebo|gzserver|ngspice|k6|locust|wrk|hyperfine)$')
-BROWSERS = re.compile(r'(msedge|chrome|google-chrome\S*|chromium\S*|brave\S*|firefox)$')
+BROWSERS = re.compile(r'(msedge|chrome|google-chrome\S*|chromium\S*|brave\S*|vivaldi\S*|opera|firefox)$')
 WITH_TASKS = re.compile(r'(dotnet|cargo|go|swift|npm|pnpm|yarn|bun|deno|flutter|mix|zig|docker|podman|gradlew?|mvnw?|make|gmake|ninja|bazel|bazelisk|sbt|rake|just|task|xcodebuild|turbo)$')
 WRAPPERS = re.compile(r'(npx|bunx|uvx|pipx|xvfb-run|winpty|sudo|env|rtk|caffeinate|stdbuf)$')
 SHELLS = re.compile(r'(python[\d.]*w?|py|pypy\d*|node|tsx|ts-node|ruby|perl|php|lua|bash|sh|zsh|fish|cmd|powershell|pwsh)$')

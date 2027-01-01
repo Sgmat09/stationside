@@ -1,11 +1,13 @@
 """The window of the studio: a Chromium browser opened on one bare page (`--app=`), with a profile of its own.
 
-Windows: Edge, Chrome, Brave or Chromium. The window can shrink to a small view in a corner, in front of the others, and the browser
+Windows: Edge, Chrome, Brave, Chromium or Vivaldi; Opera too, by another way (see OPERA). Tried for real: Edge, Opera GX. The window can shrink to a small view in a corner, in front of the others, and the browser
 can never outlive this program. Linux and macOS: the same bare window when such a browser is there (macOS: never tried on a real one),
-without the small view. No such browser: a tab in the default one.
+without the small view (Opera there: an ordinary window, with its tabs). No such browser: a tab in the default one.
 """
 import ctypes
+import json
 import os
+import pathlib
 import shutil
 import signal
 import subprocess
@@ -24,9 +26,17 @@ QUIET = ["--no-default-browser-check", "--disable-sync", "--disable-background-m
          "--disable-breakpad", "--hide-crash-restore-bubble", "--disable-session-crashed-bubble", "--no-service-autorun",
          "--autoplay-policy=no-user-gesture-required"]  # sounds without waiting for a first click
 # No network for this window (127.0.0.1 needs no proxy), no search for televisions, and no sign-in with the account of the computer.
-# Edge still opens one connection of its own to Microsoft when it starts, by a way that no option closes.
+# Edge (to Microsoft) and Opera (to Opera) still open one connection of their own when they start; for Edge, no option closes it.
 INSIDE = ["--proxy-server=127.0.0.1:9", "--disable-features=MediaRouter,msImplicitSignin,msEdgeImplicitSignin,msOneAuthEnabled,OneAuth,"
           "msSingleSignOnOSForPrimaryAccountIsShared"]
+
+# Opera does not know --app. It opens a page of ours, which opens the studio in a window apart (one thin line with the address, no tabs); then the
+# first window goes away. SIGN is the title of that first page: nothing else tells the two windows from each other.
+OPERA = "opera", "opera-gx"
+SIGN, DONE = "Stationside is opening", "(done)"  # the title, and what it gains once the window apart is there
+DOOR = """<!DOCTYPE html><meta charset="utf-8"><title>%s</title><style>html{background:#0b1220}</style>
+<script>setTimeout(() => { if (window.open(%s, "_blank", "popup,width=1000,height=700")) document.title += " %s"; else location.replace(%s); }, 300)</script>
+"""
 
 
 def find_browsers():
@@ -34,15 +44,19 @@ def find_browsers():
     if WINDOWS:
         places = [p for p in map(os.environ.get, ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")) if p]
         known = {"edge": r"Microsoft\Edge\Application\msedge.exe", "chrome": r"Google\Chrome\Application\chrome.exe",
-                 "brave": r"BraveSoftware\Brave-Browser\Application\brave.exe", "chromium": r"Chromium\Application\chrome.exe"}
+                 "brave": r"BraveSoftware\Brave-Browser\Application\brave.exe", "chromium": r"Chromium\Application\chrome.exe",
+                 "vivaldi": r"Vivaldi\Application\vivaldi.exe", "opera": r"Opera\opera.exe", "opera-gx": r"Opera GX\opera.exe"}
+        places += [os.path.join(p, "Programs") for p in places[-1:]]  # where Opera goes when it is installed for one person
         paths = {name: [os.path.join(place, program) for place in places] for name, program in known.items()}
     elif MAC:
-        known = {"chrome": "Google Chrome", "edge": "Microsoft Edge", "brave": "Brave Browser", "chromium": "Chromium"}
+        known = {"chrome": "Google Chrome", "edge": "Microsoft Edge", "brave": "Brave Browser", "chromium": "Chromium", "vivaldi": "Vivaldi",
+                 "opera": "Opera", "opera-gx": "Opera GX"}
         paths = {name: [f"{place}/{app}.app/Contents/MacOS/{app}" for place in ("/Applications", os.path.expanduser("~/Applications"))]
                  for name, app in known.items()}
     else:
         known = {"chrome": ("google-chrome", "google-chrome-stable"), "edge": ("microsoft-edge", "microsoft-edge-stable"),
-                 "brave": ("brave-browser", "brave"), "chromium": ("chromium", "chromium-browser")}
+                 "brave": ("brave-browser", "brave"), "chromium": ("chromium", "chromium-browser"),
+                 "vivaldi": ("vivaldi", "vivaldi-stable"), "opera": ("opera", "opera-stable")}
         paths = {name: [p for p in map(shutil.which, programs) if p] for name, programs in known.items()}
     found = {name: next(filter(os.path.isfile, where), None) for name, where in paths.items()}
     return {name: path for name, path in found.items() if path}
@@ -70,7 +84,7 @@ class Window:
         name = wanted if wanted in self.browsers else usual
         if self.kind == "app" and not name:
             self.kind = "browser"
-        self._browser = self.browsers.get(name)
+        self._browser, self._is_opera = self.browsers.get(name), name in OPERA
         # Each browser has its own profile: one may refuse, or damage, that of another. The folder "browser" belongs to the first one that used it
         # (when nothing says which: the automatic choice, the only one there was at first).
         self._first = r.get("browser") if r.get("browser") in BROWSERS else usual if os.path.isdir(os.path.join(home, "browser")) else name
@@ -180,7 +194,7 @@ class Window:
         """A browser that still holds one of our profiles after a crash would show a dead address. Only ours: the profile says so."""
         flags = [f"--user-data-dir={p} ".lower() for p in {self._profile, *self._profiles}]
         for p in snapshot().values():
-            if p.pid == os.getpid() or not any(n in p.name.lower() for n in ("edge", "chrom", "brave")):
+            if p.pid == os.getpid() or not any(n in p.name.lower() for n in ("edge", "chrom", "brave", "vivaldi", "opera")):
                 continue
             command = p.command.lower().replace('"', "") + " "
             if any(f in command for f in flags) and "--type=" not in command:
@@ -192,7 +206,7 @@ class Window:
 
     def _launch(self, options):
         """True once the window is there."""
-        command = [self._browser, f"--app={self.address()}", f"--user-data-dir={self._profile}", "--no-first-run", *INSIDE, *options]
+        command = [self._browser, *self._page(), f"--user-data-dir={self._profile}", "--no-first-run", *INSIDE, *options]
         quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, cwd=os.path.expanduser("~"))
         if not WINDOWS:
             self._program = subprocess.Popen(command + ["--window-size=1280,800"], start_new_session=True, **quiet)
@@ -210,15 +224,44 @@ class Window:
         except OSError:
             self._program.kill()
             raise
-        end = time.monotonic() + 20
+        end, look = time.monotonic() + 20, self._find_apart if self._is_opera else self._find
+        self._door_seen = False
         while time.monotonic() < end:
             time.sleep(0.1)
-            self._h = self._find()
+            self._h = look()
             if self._h:
                 return True
             if not self._job.pids():
                 break
         return False
+
+    def _page(self):
+        """What the command line says to open our page."""
+        address = self.address()
+        if not self._is_opera:
+            return [f"--app={address}"]
+        for folder in "Sessions", "Sessions_Encrypted":  # Opera would open the windows of the last time again, at dead addresses
+            shutil.rmtree(os.path.join(self._profile, "Default", folder), ignore_errors=True)
+        if not WINDOWS:
+            return [address]
+        door = os.path.join(self._profile, "door.html")
+        with open(door, "w", encoding="utf-8") as f:
+            f.write(DOOR % (SIGN, json.dumps(address), DONE, json.dumps(address)))
+        return ["--disable-popup-blocking", pathlib.Path(door).as_uri()]
+
+    def _find_apart(self):
+        """Opera: the window that our first page opened, or None for now. The first one goes away."""
+        windows = _windows_of(self.pids())
+        first = [h for h in windows if SIGN in _title_of(h)]
+        self._door_seen = self._door_seen or bool(first)
+        # Too early: the first window has no title yet, or has not opened ours. (Without its title again: refused, it shows the studio itself.)
+        if not self._door_seen or first and not any(DONE in _title_of(h) for h in first):
+            return None
+        found = self._find(first + [h for h in windows if _u32.GetWindow(h, 4)])  # GW_OWNER: a bubble of Opera, never ours
+        for h in first if found else ():
+            _u32.ShowWindow(h, 0)  # SW_HIDE
+            _u32.PostMessageW(h, 0x10, 0, 0)  # WM_CLOSE
+        return found
 
     def _stop(self):
         """The browser stops now, whatever it is doing."""
@@ -299,10 +342,12 @@ class Window:
         except OSError:  # a full disk must not close the window
             pass
 
-    def _find(self):
+    def _find(self, except_for=()):
         """Our window: the largest one (browsers sometimes open small ones beside it), or None."""
         found = []
         for h in _windows_of(self.pids()):
+            if h in except_for:
+                continue
             _, _, width, height = _place_of(h)
             if width > 200 and height > 60 or _u32.IsIconic(h):  # (minimized, it has no size left)
                 found.append((width * height, h))
@@ -399,10 +444,13 @@ if WINDOWS:
     _u32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
     _u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     _u32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    _u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     _u32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
     _u32.SetWindowPos.argtypes = [wintypes.HWND, ctypes.c_void_p] + [ctypes.c_int] * 4 + [wintypes.UINT]
     _u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     _u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    _u32.GetWindow.restype = wintypes.HWND
+    _u32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
     for _f in (_u32.IsWindow, _u32.IsWindowVisible, _u32.IsIconic, _u32.IsZoomed, _u32.GetDpiForWindow, _u32.SetForegroundWindow):
         _f.argtypes = [wintypes.HWND]
     _k32.CreateJobObjectW.restype = wintypes.HANDLE
@@ -490,6 +538,11 @@ if WINDOWS:
         name = ctypes.create_unicode_buffer(80)
         _u32.GetClassNameW(h, name, 80)
         return name.value
+
+    def _title_of(h):
+        title = ctypes.create_unicode_buffer(200)
+        _u32.GetWindowTextW(h, title, 200)
+        return title.value
 
     def _windows_of(pids):
         """The browser windows of these programs."""

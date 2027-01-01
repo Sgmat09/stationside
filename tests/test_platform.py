@@ -3,12 +3,15 @@
     python -m unittest tests.test_platform        (from the main folder)
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
 import types
 import unittest
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from unittest import mock
 
@@ -425,10 +428,53 @@ class Windows(unittest.TestCase):
             w = window.Window(lambda: "", home, {"browser": "chrome"})
             self.assertEqual([7], self.stopped(w, [types.SimpleNamespace(pid=7, name="chrome", command=f"/snap/chromium/1/chrome --user-data-dir={snap} --x")]))
 
+    def test_same_browsers_in_the_options(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "options.js"), encoding="utf-8") as f:
+            names = re.search(r"const BROWSERS = \{(.*?)\}", f.read())[1]
+        self.assertEqual(list(window.BROWSERS), re.findall(r"'?([\w-]+)'?: '", names))
+
+    def test_opera_by_its_own_door(self):
+        """Opera does not know --app: a page of ours opens the studio in a window apart. Nothing of the last time comes back."""
+        with tempfile.TemporaryDirectory() as home:
+            w = self.made(home, ("edge", "opera-gx"), browser="opera-gx")
+            w._prepare_profile()
+            old = os.path.join(w._profile, "Default", "Sessions")
+            os.makedirs(old)
+            with mock.patch.object(window, "WINDOWS", True):
+                flag, page = w._page()
+            self.assertEqual(("--disable-popup-blocking", False), (flag, os.path.exists(old)))
+            with open(urllib.request.url2pathname(urllib.parse.urlsplit(page).path), encoding="utf-8") as f:
+                door = f.read()
+            self.assertEqual(2, door.count('"http://127.0.0.1:1/"'))
+            self.assertIn(f"<title>{window.SIGN}</title>", door)
+            with mock.patch.object(window, "WINDOWS", False):
+                self.assertEqual(["http://127.0.0.1:1/"], w._page())
+            self.assertEqual(["--app=http://127.0.0.1:1/"], self.made(home, ("edge", "vivaldi"), browser="vivaldi")._page())
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_the_window_of_opera(self):
+        """Ours is the one that our first page opened, even when it is smaller; the first one is closed only once ours is there."""
+        with tempfile.TemporaryDirectory() as home:
+            w = self.made(home, ("opera",))
+            w._door_seen, titles, places = False, {}, {1: [0, 0, 2000, 1000], 2: [0, 0, 1000, 700], 3: [0, 0, 1200, 900]}
+            with mock.patch.object(window, "_windows_of", lambda _: list(titles)), mock.patch.object(window, "_title_of", titles.get), \
+                    mock.patch.object(window, "_place_of", places.get), mock.patch.object(window, "_u32") as u32:
+                u32.IsIconic.return_value = False
+                u32.GetWindow = lambda h, _: 1 if h == 3 else None  # 3: a bubble that belongs to the first one
+                look = lambda **t: (titles.clear(), titles.update({int(k[1:]): v for k, v in t.items()}), w._find_apart())[2]
+                done = f"{window.SIGN} {window.DONE} - Opera"
+                self.assertEqual([None] * 4, [look(w1=""), look(w1=window.SIGN + " - Opera"), look(w1=window.SIGN + " - Opera", w2=""), look(w1=done, w3="")])
+                u32.PostMessageW.assert_not_called()
+                self.assertEqual(2, look(w1=done, w2="", w3=""))
+                u32.PostMessageW.assert_called_once_with(1, 0x10, 0, 0)
+                self.assertEqual(1, look(w1="The studio - Opera"))  # refused: the first page shows the studio itself
+                u32.PostMessageW.assert_called_once()
+
     @unittest.skipUnless(os.name == "nt", "Windows")
     def test_found_on_windows(self):
         with tempfile.TemporaryDirectory() as d:
-            there = {"chrome": r"a\Google\Chrome\Application\chrome.exe", "brave": r"b\BraveSoftware\Brave-Browser\Application\brave.exe"}
+            there = {"chrome": r"a\Google\Chrome\Application\chrome.exe", "brave": r"b\BraveSoftware\Brave-Browser\Application\brave.exe",
+                     "vivaldi": r"b\Vivaldi\Application\vivaldi.exe", "opera": r"a\Opera\opera.exe", "opera-gx": r"b\Programs\Opera GX\opera.exe"}
             for p in there.values():
                 os.makedirs(os.path.join(d, os.path.dirname(p)))
                 open(os.path.join(d, p), "w").close()

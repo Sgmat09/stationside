@@ -37,12 +37,12 @@ its long tasks is written above the door. When a session needs you, its dev walk
 
 Everything stays on your computer: the page is served on `127.0.0.1` behind a private address, and Stationside sends nothing anywhere, except to the other computers
 of yours that you link yourself, if any. Its window
-opens in a browser profile of its own, cut off from the network and without your accounts; only Edge itself still says hello to Microsoft when it starts, as it
-does with any window. (With `"window": "browser"`, it is a tab of your usual browser, which behaves as usual.)
+opens in a browser profile of its own, cut off from the network and without your accounts; only Edge and Opera themselves still say hello to their makers when
+they start, as they do with any window. (With `"window": "browser"`, it is a tab of your usual browser, which behaves as usual.)
 
 ## Start
 
-You need [Python](https://www.python.org/downloads/) 3.9 or later and a browser; best with Edge, Chrome, Chromium or Brave (a window of its own; the options choose which).
+You need [Python](https://www.python.org/downloads/) 3.9 or later and a browser; best with Edge, Chrome, Brave, Chromium, Vivaldi or Opera (a window of its own; the options choose which). Tried for real with Edge and Opera GX; if something looks wrong with another one, please tell us.
 
 ```
 python studio.py --demo      made-up sessions, to see it live

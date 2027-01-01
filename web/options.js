@@ -3,7 +3,7 @@
 'use strict';
 const OPTIONS = (() => {
   const nameOf = c => { if (c === 'auto') return T('Same as the computer'); try { const n = new Intl.DisplayNames([c], { type: 'language' }).of(c); return n[0].toUpperCase()+n.slice(1); } catch { return c; } };
-  const BROWSERS = { edge: 'Edge', chrome: 'Chrome', brave: 'Brave', chromium: 'Chromium' }, browserName = b => BROWSERS[b] || b;
+  const BROWSERS = { edge: 'Edge', chrome: 'Chrome', brave: 'Brave', chromium: 'Chromium', vivaldi: 'Vivaldi', opera: 'Opera', 'opera-gx': 'Opera GX' }, browserName = b => BROWSERS[b] || b;
   function browserChoices() {   // those of this computer, and the chosen one even when it has gone
     const found = CONTRACT.settings.browsers || [], mine = CONTRACT.settings.browser || 'auto'; return [['auto', found.length ? T`Automatic (${browserName(found[0])})` : T('Automatic')], ...found.map(b => [b, browserName(b)]), ...(mine === 'auto' || found.includes(mine) ? [] : [[mine, T`${browserName(mine)} (not found)`]])];
   }

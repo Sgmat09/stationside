@@ -9,7 +9,8 @@ from .texts import t
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMITS = {'yellow_alert': (5, 100), 'red_alert': (5, 100), 'max_rooms': (1, 12), 'sleep_after_hours': (1, 720), 'archive_days': (1, 90),
           'night_after_minutes': (1, 1440), 'away_after_minutes': (1, 1440), 'port': (0, 65535)}
-BROWSERS = {'edge': 'Microsoft Edge', 'chrome': 'Google Chrome', 'brave': 'Brave', 'chromium': 'Chromium'}  # those that can open a bare window
+BROWSERS = {'edge': 'Microsoft Edge', 'chrome': 'Google Chrome', 'brave': 'Brave', 'chromium': 'Chromium', 'vivaldi': 'Vivaldi',
+            'opera': 'Opera', 'opera-gx': 'Opera GX'}  # those that can open a bare window
 
 
 def read_json(path, default=None):

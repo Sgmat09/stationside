@@ -40,12 +40,12 @@ votre bureau ; quand elle a fini, il y dépose une note.
 
 Tout reste sur votre ordinateur : la page est servie sur `127.0.0.1` derrière une adresse privée, et Stationside n'envoie rien nulle part, sauf aux autres
 ordinateurs à vous que vous reliez vous-même, s'il y en a. Sa fenêtre
-s'ouvre dans un profil de navigateur à part, coupé du réseau et sans vos comptes ; seul Edge contacte encore Microsoft à son démarrage, comme pour toute
+s'ouvre dans un profil de navigateur à part, coupé du réseau et sans vos comptes ; seuls Edge et Opera contactent encore leur fabricant à leur démarrage, comme pour toute
 fenêtre. (Avec `"window": "browser"`, c'est un onglet de votre navigateur habituel, qui se comporte comme d'habitude.)
 
 ## Démarrer
 
-Il faut [Python](https://www.python.org/downloads/) 3.9 ou plus récent et un navigateur ; de préférence Edge, Chrome, Chromium ou Brave (fenêtre à part ; les options permettent de choisir).
+Il faut [Python](https://www.python.org/downloads/) 3.9 ou plus récent et un navigateur ; de préférence Edge, Chrome, Brave, Chromium, Vivaldi ou Opera (fenêtre à part ; les options permettent de choisir). Essayé pour de vrai avec Edge et Opera GX ; si quelque chose cloche avec un autre, dites-le-nous.
 
 ```
 python studio.py --demo      des sessions inventées, pour voir
