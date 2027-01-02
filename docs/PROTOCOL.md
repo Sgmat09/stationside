@@ -47,8 +47,8 @@ A task: `id`, `title`, `progress` (0 to 1, or `"3/8"`, or `"40%"`), `detail`, `e
 engine works it out from the pace; milliseconds are understood too), `state` (`running`, `done`, `failed`), `result` (one sentence once finished), `log` (last lines, a list), `on` (name of the other computer where it runs, see REMOTE.md).
 A task `done` or `failed` is carried to the archives; it can then be removed from the file.
 
-A report not rewritten for ten minutes is shown idle, unless its `pid` is alive or it waits for the human. After a day (`sleep_after_hours`) the room goes dark; after
-seven days it disappears. The file is never deleted by the engine, except when `closed` for a day.
+A report not rewritten for ten minutes is shown idle, unless its `pid` is alive or it waits for the human. After a day (`sleep_after_hours`) it moves to the
+sleep pods; after seven days it disappears. The file is never deleted by the engine, except when `closed` for a day.
 
 A session that goes from `working` or `running` to `idle`, after at least a minute of work, leaves a note on the human's desk: the title and `result` of its last
 finished task, or its `activity`. It stays until the human looks at it. So say `idle` when you have finished; `closed` removes the room without a note.
@@ -89,7 +89,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
         night, present,    // no session at work and a calm computer for a while; the human is there
         back,              // null, or { id, absence: "2 h 10", done, failed, waiting } when the human returns
         reserved, until, slowed, next, schedule: [{ id, text }] },   // "I'm using the computer"; until, next: text or null
-  rooms: [{ id, name, state, kind, since, activity, question, no_dev,
+  rooms: [{ id, name, state, kind, since, idle_since, activity, question, no_dev,
             agents: [{ id, name, activity }],
             uses: { cpu, gpu, memory },   // 0 to 100: its program (`pid`) and all it started; gpu and memory may be null; uses is null when unknown.
                                           // On macOS, memory shared by several programs counts once each: a high estimate
@@ -105,8 +105,9 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   hidden, notice }         // number of tasks left out; one sentence when something could not be read
 ```
 
-`state`: `working`, `running`, `waiting`, `idle`. `progress`: 0 to 1, or null. `color`: `good`, `waiting`, `alert`. `estimated`: the end was
-worked out by the engine, `announced` keeps the one the session gave. `no_dev`: a room without a character. Rooms keep their order.
+`state`: `working`, `running`, `waiting`, `idle`. `idle_since`: when an idle session stopped (seconds), else null; after half an hour its dev goes to bed. `progress`: 0 to 1, or null. `color`: `good`, `waiting`, `alert`. `estimated`: the end was
+worked out by the engine, `announced` keeps the one the session gave. `no_dev`: tasks whose session is closed or unknown; the page
+gives them no room, they are read in the list and in the engine room. Rooms keep their order.
 
 `POST action` → `{ ok, error }`: `{do:"reserve", seconds}` (null: until released) · `{do:"release"}` · `{do:"schedule", from:"20:00", to:"23:00",
 days:[0..6]}` (0: Monday; empty: next time only) · `{do:"unschedule", id}` · `{do:"compact"}` · `{do:"expand"}` · `{do:"folder"}` ·

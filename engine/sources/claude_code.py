@@ -16,6 +16,7 @@ from datetime import datetime
 from .. import processes
 from ..texts import duration, t
 
+TWICE = 60  # seconds: a session started again may have two programs for a while
 SEARCH = 15                                # seconds between two searches for new files
 TAIL, TAIL_MAX = 1_500_000, 100_000_000    # bytes read at the end of a conversation seen for the first time
 SILENT, TOOL_SILENT = 20 * 60, 65 * 60     # nothing written for so long: stopped; the same while a tool is running
@@ -830,10 +831,13 @@ class Source:
             before = self.cards.get(e.path)
             card = before[1] if before and before[0] == date else read_card(e.path)
             cards[e.path] = (date, card) if card or not before else (0, before[1])  # half written: the last good one, and read again
-        self.cards, self.open = cards, {}
+        was_open, self.cards, self.open = self.open, cards, {}
         for _, card in cards.values():
             if card and is_open(card) and (card['id'] not in self.open or self.open[card['id']]['started'] < card['started']):
                 self.open[card['id']] = card
+        for i, card in list(self.open.items()):  # started again while its old program takes its time to close: one room, the old one until then
+            if card['host'] and i not in was_open and 0 <= time.time() - card['started'] < TWICE and any(c['host'] == card['host'] and c['started'] < card['started'] for c in self.open.values()):
+                del self.open[i]
         for d in (self.conversations, self.helpers):
             for i in [i for i in d if i not in self.open]:
                 del d[i]
@@ -900,7 +904,7 @@ class Source:
         return dict(id=i, name=cut(name, 80), state=state, activity=activity, question=question, kind=self.kind(i, c, state, now), agents=agents, tasks=tasks,
                     messages=self.messages(i, c, now), pid=card['pid'], since=since or now, updated=max(card['updated'], c.written, card['started']) or now,
                     last=dict(text=whole(c.final), error=bool(c.error), date=c.said_at, turn=c.turn, over=c.finished, human=c.human) if c.path else None,
-                    started=card['started'], aliases=[a for a in (card['host'], card['channel']) if a])
+                    started=card['started'], host=card['host'] or f"{card['pid']}-{card['started']:.0f}", aliases=[a for a in (card['host'], card['channel']) if a])
 
     def kind(self, i, c, state, now):
         """What the session and its helpers have started: first what is still running, and the most common; else the last one. At rest,

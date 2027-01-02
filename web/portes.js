@@ -18,6 +18,7 @@ const PORTES = (() => {
     ['eteint', T('SLEEP'), c => { rond(c, -8, 4, 74); creux(c, () => rond(c, 26, -20, 64)); etoile(c, 42, -34, 22); etoile(c, 66, 22, 14); }],
     ['machines', T('ENGINES'), c => { for (let i = 0; i < 8; i++) { c.save(); c.rotate(i*PI/4); pave(c, -15, -82, 30, 40, 5); c.restore(); } rond(c, 0, 0, 60); creux(c, () => rond(c, 0, 0, 26)); }],
     ['quartiers', T('QUARTERS'), c => { pave(c, -82, -48, 16, 108, 6); pave(c, -82, 14, 164, 26, 6); pave(c, 66, 14, 16, 46, 6); rond(c, -42, -8, 18); c.beginPath(); c.roundRect(-18, -22, 100, 32, [16, 16, 0, 0]); c.fill(); }],
+    ['equipage', T('CREW'), c => { for (const y of [-58, 12]) { pave(c, -82, y-14, 14, 72, 5); pave(c, 68, y-14, 14, 72, 5); pave(c, -82, y+26, 164, 20, 5); rond(c, -44, y+8, 15); c.beginPath(); c.roundRect(-22, y-4, 88, 26, [13, 13, 0, 0]); c.fill(); } }],
     ['session', T('SESSION'), c => { ligne(c, -62, -46, -12, 0, -62, 46); ligne(c, 8, 50, 68, 50); }],
     ['compile', T('FORGE'), c => { c.save(); c.rotate(PI/4); pave(c, -10, -40, 20, 122, 8); pave(c, -52, -76, 92, 42, 8); plein(c, 38, -76, 66, -55, 38, -34); c.restore(); }],
     ['essais', T('TESTS'), c => { cercle(c, 0, 0, 70); cercle(c, 0, 0, 36); rond(c, 0, 0, 13); for (let i = 0; i < 4; i++) { c.save(); c.rotate(i*PI/2); pave(c, -6, -90, 12, 34, 4); c.restore(); } }],

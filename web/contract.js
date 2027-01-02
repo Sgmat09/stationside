@@ -7,7 +7,7 @@ const CONTRACT = (() => {
   const list = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === 'object' ? v : {};
   const task = t => ({ nom: t.name, titre: t.title, detail: t.detail, fraction: t.progress, fin: t.end, calculee: t.estimated, annoncee: t.announced, depasse: t.late, coeurs: t.cores, ailleurs: t.on,
     mesure: t.measure, pourquoi: t.why, couleur: COLORS[t.color] || 'bon', etapes: list(t.steps), journal: list(t.log) });
-  const room = r => ({ id: r.id, nom: r.name, etat: STATES[r.state] || 'repos', genre: KINDS[r.kind] || '', depuis: r.since, geste: r.activity, question: r.question, sansDev: !!r.no_dev,
+  const room = r => ({ id: r.id, nom: r.name, etat: STATES[r.state] || 'repos', genre: KINDS[r.kind] || '', depuis: r.since, pose: r.idle_since, geste: r.activity, question: r.question, sansDev: !!r.no_dev,
     prend: r.uses ? { processeur: r.uses.cpu, carte: r.uses.gpu, memoire: r.uses.memory } : null,
     agents: list(r.agents).map(a => ({ id: a.id, nom: a.name, geste: a.activity })), travaux: list(r.tasks).map(task) });
   return {

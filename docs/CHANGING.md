@@ -22,6 +22,8 @@ web/                 the page: plain scripts, loaded in the order of index.html
   studio.js          the heart: drawing, floor plan, characters and their errands, labels, panels, loop
   salles.js          furniture and the eight layouts of the rooms
   genres.js          the scene of each kind of work   machines.js   the engine room
+  equipage.js        the crew quarters: who goes to bed, and how
+  vie.js             the midnight snack and the chase, greetings, the cat
   ambiances.js       rest, night, rush, heat          moments.js    tasks done or failed, memory full, you leaving and coming back
   alerte.js          yellow and red alerts            drones.js     messages sent to several
   gourmande.js       the session that uses the most   guide.js, guide.css   the guide of the animations
@@ -88,7 +90,8 @@ class Source:
                      agents=[], tasks=[], messages=[])]
 ```
 
-What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` (its program: what the room uses of the computer comes from it), `aliases` (other names used in messages)
+What you leave out gets a default. Fields: those of a report, plus `since` (last real change, seconds), `updated`, `pid` (its program: what the room uses of the computer comes from it), `host` (what the session
+runs in, when its conversation may change: it keeps its room), `aliases` (other names used in messages)
 and `last` (what the session said last, for its note on the desk: see `last_word` in state.py). In `tasks`, `progress` is a
 number from 0 to 1 or None, and `end` seconds or None; the easiest is to build a report and pass it through `reports.clean`. An error only puts this source
 aside and is told in the window; `STATIONSIDE_DEBUG=1` shows it in full.
@@ -108,7 +111,7 @@ The page was first written in French; its inner names stayed so.
 | `etat` state · `salle` room · `sess(id)` session · `travaux` tasks · `finis` done · `eteintes` sleeping | `travail` working · `calcul` running · `attend` waiting · `repos` idle |
 | `recu` received · `pas(dt)` step · `dessine` draws · `batis` built · `image` one frame | `regime`: `tranquille` calm · `normal` · `charge` busy · `fond` flat out |
 | `persos` characters · `devs` · `robot` · `moi` the human · `courses` errands · `geste` activity | `compile` build · `essais` tests · `simule` simulation · `jeu` game · `envoi` push |
-| `eti` label · `fiche` side panel · `bulle` bubble · `ligne` message at the top · `volet` drop-down | `bureau` desk · `quartiers` quarters · `cafe` cafeteria · `machines` engine room |
+| `eti` label · `fiche` side panel · `bulle` bubble · `ligne` message at the top · `volet` drop-down | `bureau` desk · `quartiers` your quarters · `equipage` crew quarters · `lits` bunks · `cafe` cafeteria · `machines` engine room |
 | `boite` box · `cyl` cylinder · `membre` stick · `lumiere` light · `grains` particles | `haut` top/high · `bas` low · `l` width · `p` depth · `t` time · `k` 0 to 1 |
 | `ech` escapes text · `dire` says at the top · `agir` acts · `garde` browser memory | `borne` clamp · `mel` mix · `doux`/`lisse` smooth step · `alea` random |
 

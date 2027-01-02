@@ -15,15 +15,16 @@ const HUMAIN = {
   desole: t => met(.17, 1.40, .10, -.17, 1.40, .10, .12, .30+.05*S(t*3), .3*S(t*2.2)),
   etire: t => met(.30+.10*S(t*1.6), 1.72, -.04, -.30-.10*S(t*1.6), 1.72, -.04, -.16, -.30, .35*S(t*1.1)),
   joueur: (t, p) => { const a = p.secousse || 0; met(.21, .80+.05*S(t*9+p.n)*(.3+a), .36+.05*S(t*3.1+p.n), -.21, .80+.05*S(t*8+2+p.n)*(.3+a), .36+.05*S(t*2.7+p.n+1), .20, .22, p.vise || 0); },
-  attable: (t, p) => { const q = .012*S(t*1.25+p.n); met(.15, .80, .47, -.17, .80, .43, .80+q, .42, p.n%2 ? .85 : -.85); },
-  assoupi: (t, p) => { const c = .5+.5*S(t*.55+p.n); met(.11, .66, .30, -.11, .66, .30, .10+.05*c, .30+.26*c, .18*S(t*.31+p.n)); },
-  debout: (t, p) => { const c = .5+.5*S(t*.7+p.n); met(.24, .52, .06, -.24, .52, .06, .04+.09*c, .34+.24*c, .1*S(t*.4)); },
   allonge: t => met(.07, .84+.012*S(t*1.2), .20, -.25, 1.34, -.02, 0, .02, .30),
   reflechit: (t, p) => met(.10, 1.06, .30, -.14, .74, .34, .20, .34, .12*S(t*.7+p.n)),
   avance: t => met(.10, 1.02, .28, -.10+.05*S(t*3), .84, .62, .34, .36, 0),
   mitraille: (t, p) => { const r = S(t*.8+p.n) > -.85 ? 1 : .15; met(.13+.05*S(t*7), .74+.05*ABS(S(t*23))*r, .47, -.13+.05*S(t*6+1), .74+.05*ABS(S(t*21+1))*r, .47, .25+.02*S(t*11), .10, .10*S(t*5+p.n)); },
   eponge: t => met(.13, .72, .44, -.05+.13*S(t*7), 1.36, .27, .02, -.16, .10*S(t*7)),
-  evente: t => met(.16, .70, .36, -.17+.05*S(t*17), 1.08+.07*S(t*17), .40, -.10, -.14, -.16)
+  evente: t => met(.16, .70, .36, -.17+.05*S(t*17), 1.08+.07*S(t*17), .40, -.10, -.14, -.16),
+  furtif: t => met(.15, 1.00+.05*S(t*6), .30, -.15, 1.00+.05*S(t*6+2), .30, .20, .04, .75*S(t*1.5)),   // vie.js: on tiptoe, flees, nibbles, greets
+  detale: t => met(.38, 1.52+.13*S(t*19), .06, -.38, 1.52+.13*S(t*19+2), .06, .16, -.14, 0),
+  grignote: t => { const l = doux(-.2, .5, S(t*2.6)); met(.26, .64, .05, mel(-.16, -.04, l), mel(.96, 1.20, l), mel(.34, .25, l), .03, .05, NaN); },
+  salue: t => met(.26, .64, .04, -.38, 1.54+.05*S(t*13), .10, -.02, -.04, NaN)
 };
 const ROBOT = {
   leve: t => met(.34, 1.16+.07*S(t*12), .06, -.34, 1.16+.07*S(t*12+1), .06, 0, -.18, NaN),
@@ -34,6 +35,7 @@ const ROBOT = {
   eclaire: (t, p) => met(.27, .52, .10, -.17, .74, .36, .04, .05, p.balaye || 0),
   repare: t => met(.17, .74, .34, -.12, .84+.20*ABS(S(t*9)), .36, .16, .16, 0),
   asperge: t => met(.10, .72, .38, -.10+.05*S(t*2.1), .74, .40, .02, .04, .16*S(t*2.1)),
+  gronde: (t, p) => met(.32, 1.10+.13*S(t*12), .14, -.17, .74, .36, .12, -.06, 0),
   court: (t, p) => met(.32, .66+.12*S(p.ph*1.3), .12*S(p.ph*1.3), -.32, .66-.12*S(p.ph*1.3), -.12*S(p.ph*1.3), .26, -.05, 0),
   danse: (t, p) => { const b = temps*BPS, q = b*Math.PI, d = p.pas || 0, c = p.choree || 0;
     if (c === 0) met(.34, .86+.30*S(q+d), .14, -.34, .86-.30*S(q+d), .14, 0, .10*S(q), .28*S(q)); else if (c === 1) { const u = S(q/2) > 0 ? 1 : -1; met(.10+.30*u, .92, .18, -.10+.30*u, .74, .18, 0, 0, .55*u); }
@@ -49,7 +51,7 @@ function poseGestes(dt) {
     p.incl += (a[6]-p.incl)*w; p.tangage += (a[7]-p.tangage)*w; if (o[8] === o[8]) p.ry2 += (a[8]-p.ry2)*w; if (p.yeux) p.cligne = .10;
   }
 }
-function libere(p) { p.geste = null; p.gk = 0; p.couche = 0; p.yeux = false; p.outil = null; p.y = 0; p.surcharge = p.veille = p.danse = p.souffle = false; p.eteint = false; if (p.genre === 'aspi') p.vue = true; }
+function libere(p) { p.geste = null; p.gk = 0; p.couche = 0; p.yeux = false; p.outil = null; p.y = 0; if (p.genre === 'humain') p.haut = undefined; p.surcharge = p.danse = p.souffle = false; p.eteint = false; if (p.genre === 'aspi') p.vue = true; }
 
 // Go somewhere: at once if nobody was looking, otherwise walking
 function* va(p, x, z, opt) { if (p.net) { p.net = false; p.x = x; p.z = z; p.v = 0; p.ox = p.oz = 0; return true; } return yield* aller(p, x, z, opt); }
@@ -67,7 +69,7 @@ const BF = { x: 0, z: 0, phase: 'vide', t: 0, pause: 2, score: [0, 0], fete: 0, 
 const NB = [1, 2, 3, 4, 4, 3, 2, 1], CAMP = [0, 0, 1, 0, 1, 0, 1, 1], EQ = [0x3f8be0, 0xe0504a], LARG = .78, PASZ = .205;
 const placeBF = i => { const n = BF.qui.length, c = i%2, dz = n > 2 ? (i < 2 ? -.40 : .40) : 0; return { x: BF.x+(c ? 1.04 : -1.04), z: BF.z+dz, r: c ? -Math.PI/2 : Math.PI/2 }; };
 function babyDecor(s) {
-  const M = repere(s), x = s.l-1.86, z = 2.62, F = { fin: 1 }; BF.x = s.x+x; BF.z = s.z+z; const B = (X, y, Z, l, h, p, c, q, r = .03) => D.boite(M, x+X, y, z+Z, l, h, p, r, c, q), bois = 0x7a3527;
+  const M = repere(s), x = s.l-2.62, z = 2.62, F = { fin: 1 }; BF.x = s.x+x; BF.z = s.z+z; const B = (X, y, Z, l, h, p, c, q, r = .03) => D.boite(M, x+X, y, z+Z, l, h, p, r, c, q), bois = 0x7a3527;
   D.cyl(M, x, 0, z, 1.42, .025, .01, 0x3f7f7a); D.cyl(M, x, .026, z, 1.28, .006, .002, 0x4d918b);
   for (const a of [-1, 1]) for (const b of [-1, 1]) { B(a*.40, 0, b*.74, .11, .58, .11, 0x33404f); D.boule(M, x+a*.40, .06, z+b*.74, .075, 0x232c3a); }
   B(0, .52, 0, .92, .24, 1.72, bois, F, .05); B(0, .76, 0, .80, .03, 1.62, 0x3fa35a, { e: .12 }, .005); B(0, .791, 0, .80, .003, .02, 0xeaf6ea, 0, .001); D.cyl(M, x, .789, z, .13, .004, .001, 0xeaf6ea); D.cyl(M, x, .791, z, .11, .004, .001, 0x3fa35a); for (const b of [-1, 1]) { B(0, .791, b*.62, .36, .003, .015, 0xeaf6ea, 0, .001); for (const a of [-1, 1]) B(a*.18, .791, b*.71, .015, .003, .19, 0xeaf6ea, 0, .001); }
@@ -140,25 +142,21 @@ function* partie(p, i) {
 function dessineEC() { if (!EC.s[0] || !enVue([EC.x, .8, EC.z], 1)) return; const M = TR(ID, EC.x, .797, EC.z); for (const q of EC.pions) { const k = doux(0, 1, q.k), x = (mel(q.x, q.i, k)-2.5)*.095, z = (mel(q.y, q.j, k)-2.5)*.095, y = q.k < 1 ? .16*S(Math.PI*k) : 0, c = q.c ? 0x35404f : 0xfaf4e4; V.cyl(M, x, y, z, .034, q.h*.75, .008, c, { tp: .5 }); V.boule(M, x, y+q.h*.82, z, .024, c); } }
 
 // ───────────────────────── Sleep ─────────────────────────
-// A nap on the sofa when it is quiet; at night, everyone: one on the sofa, the others with their head on the table, or sitting and nodding off.
-const dormeurs = new Set(), auCanape = p => !!p.place && p.place.quoi === 'cafe' && cafe().places[p.place.i].t === 9;   // they are there, or on their way
+// A nap on the sofa when it is quiet. At night, everyone is in bed (equipage.js).
+const dormeurs = EQUIPAGE.dormeurs, auCanape = p => !!p.place && p.place.quoi === 'cafe' && cafe().places[p.place.i].t === 9;   // they are there, or on their way
 function* sieste(p) {
-  const c = cafe(), i = c.places.findIndex(s => s.t === 9), q = c.sofa, tant = () => reste(p) && calme() && (nuit() || (p.somme -= p.dt) > 0) && !persos.some(a => a !== p && auCanape(a));
+  const c = cafe(), i = c.places.findIndex(s => s.t === 9), q = c.sofa, tant = () => reste(p) && calme() && (p.somme -= p.dt) > 0 && !persos.some(a => a !== p && auCanape(a));
   let k = p.net ? 1 : 0; p.somme = 70+p.al()*60; if (!p.net && p.siege) yield* lever(p); p.siege = null; p.assis = 0; p.porte = null; p.mode = 'debout'; p.regard = 0; p.place = { quoi: 'cafe', i }; p.lieu = 'route'; if (!(yield* assied(p, q, tant))) { rendre(p); return; } p.lieu = 'cafe';
   const couche = () => { const u = doux(0, 1, k); p.couche = u; p.x = mel(q.x, q.x-.06, u); p.z = mel(q.z, q.z+.86, u); p.y = .55*u; p.r = mel(q.r, 0, u); p.assis = mel(1, .34, u); };
   p.geste = 'allonge'; while (tant()) { k = Math.min(1, k+p.dt/1.3); couche(); p.yeux = k > .8; if (k > .95) dormeurs.add(p); yield; } dormeurs.delete(p); p.yeux = false; while (k > 0) { k = Math.max(0, k-p.dt/1.0); couche(); yield; }
   p.couche = 0; p.y = 0; p.geste = 'etire'; const s = c.places[i]; for (let t = 0; t < 2.2; t += p.dt) { p.x = mel(q.x, s.x, doux(0, .8, t)); p.z = mel(q.z, s.z, doux(0, .8, t)); yield; } p.siege = s; p.x = s.x; p.z = s.z; p.geste = null; yield* attendre(p, .4);   // they end up in a real seat of the sofa, and leave the other one
 }
-function* dodo(p) { // in their seat
-  const s = p.siege, tant = () => reste(p) && nuit() && p.siege === s, debut = p.net ? 0 : .5+p.al()*7; p.net = false; if (debut) { p.mode = 'debout'; p.porte = null; p.geste = 'etire'; yield* attendre(p, 2, tant); p.geste = null; yield* attendre(p, debut, tant); } p.mode = 'debout'; p.porte = null; p.regard = 0;
-  if (tant()) { p.geste = s.tete ? 'attable' : 'assoupi'; let t = debut ? 1.2 : .01; while (tant()) { if (t > 0 && (t -= p.dt) <= 0) { p.yeux = true; dormeurs.add(p); } yield; } } dormeurs.delete(p); p.yeux = false; if (!p.part) { yield* attendre(p, p.al()*1.6); p.geste = 'etire'; yield* attendre(p, 2.2); } p.geste = null;
-}
 const face = (x, y, z) => [...cam.R, ...cam.U, ...cam.E, x, y, z];      // a small frame always facing us
 function lettreZ(m, a, c, e) { const h = a*.15; for (const k of [-1, 1]) V.b.met(TR(m, 0, k*a*.36, 0), a*.36, h/2, a*.05, a*.03, c, e); V.b.met(RZ(m, .80), a*.40, h/2, a*.05, a*.03, c, e); }
 function dessineSommeil(t) {
-  const nb = dormeurs.size > 6 ? 2 : 3; for (const p of dormeurs) { if (p.fini || !persos.includes(p)) { dormeurs.delete(p); continue; } const cou = p.couche > .5, tab = p.dernier === 'attable' && !cou ? .45 : 0, x0 = p.x+S(p.r)*tab, z0 = p.z+Math.cos(p.r)*tab-(cou ? 1.5 : 0), y0 = cou ? 1.05 : p.genre === 'robot' ? 1.45 : tab ? 1.45 : p.assis > .5 ? 1.75 : 1.95;
+  const nb = dormeurs.size > 6 ? 2 : 3; for (const p of dormeurs) { if (p.fini || !persos.includes(p)) { dormeurs.delete(p); continue; } const cou = p.couche > .5, x0 = p.x, z0 = p.z-Math.cos(p.r)*(cou ? 1.5 : 0), y0 = cou ? p.y+.5 : p.genre === 'robot' ? 1.45 : p.assis > .5 ? 1.75 : 1.95;
     for (let i = 0; i < nb; i++) { const c = (t*.26+i/nb+p.n*.37) % 1, k = Math.min(1, c*5)*Math.min(1, (1-c)*4), d = .12+c*.38+.05*S(c*9); lettreZ(RZ(face(x0+cam.R[0]*d, y0+c*.95, z0+cam.R[2]*d), .22*S(c*7+i)), (.17+.20*c)*k, 0xcfe4ff, .95); }
-    if (cou) { const q = cafe().sofa, r = .012*S(p.t*1.2), M = TR(ID, q.x-.06, 0, q.z); V.boite(M, 0, .56, .22, .62, .24+r, .84, .11, 0x5a7fc0, { fin: 1 }); V.boite(M, 0, .58, -.20, .64, .235+r, .14, .07, 0xe8edf4, { fin: 1 }); } }
+    if (cou && !p.couchette) { const q = cafe().sofa, r = .012*S(p.t*1.2), M = TR(ID, q.x-.06, 0, q.z); V.boite(M, 0, .56, .22, .62, .24+r, .84, .11, 0x5a7fc0, { fin: 1 }); V.boite(M, 0, .58, -.20, .64, .235+r, .14, .07, 0xe8edf4, { fin: 1 }); } }
 }
 
 // The vacuum cleaner's cat: at night, it reaches its little dock, beside the corridor, and curls up
@@ -187,7 +185,7 @@ function voulu() {
 function accordeEquipe() { // who stays, who arrives, who leaves
   equipe = equipe.filter(p => !p.fini && persos.includes(p)); const L = voulu(), garde = []; for (const p of equipe) { const i = L.indexOf(p.role); if (i >= 0) { L.splice(i, 1); garde.push(p); } }
   for (const p of equipe) if (!garde.includes(p)) p.role = L.length ? L.shift() : 'part';   // call back those who were leaving before bringing in others
-  for (const p of equipe) if (p.role === 'part' && p.x < SAS-.9) p.fini = true;              // still behind the airlock: nobody saw them
+  for (const p of equipe) if (p.role === 'part' && p.x < SAS-.9 && p.z < PROF+COULOIR+.3) p.fini = true;              // still behind the airlock: nobody saw them
   for (const role of L) { const p = new Perso('robot', SAS-1.5, PLAN.zc, Math.PI/2, SERVICE); p.id = '#service'; p.role = role; p.lieu = 'route'; p.neuf = !NET; p.net = NET; p.echelle = 1.08; p.dessin = dessService; p.haut = 1.22; if (NET) p.x = 1.5+p.al()*(PLAN.L-3); p.rang = equipe.length; ajoute(p); equipe.push(p); }
 }
 function* service(p) {
@@ -229,16 +227,17 @@ const ROLES = {
   *balai(p, tant) { let k = Math.floor(p.al()*20); p.outil = 'balai'; while (tant()) { k++; const n = Math.max(3, Math.floor(PLAN.L/2.4)), u = k%(2*n), x = .9+(u < n ? u : 2*n-u)*(PLAN.L-2.6)/n, z = PLAN.zc+(k%2 ? -.75 : .80); p.geste = 'balaie'; if (!(yield* va(p, x, z, { v: .95, tant }))) break;
     if (k%5 === 0) { const r = p.r; for (let t = 0; t < 2.4 && tant(); t += p.dt) { p.r = r+TAU*2*doux(0, 2.4, t); p.y = ABS(S(t*7))*.08; yield; } p.y = 0; p.r = r; } else yield* attendre(p, .5, tant); } p.geste = null; p.outil = null; },
   *libre(p, tant) { if (yield* va(p, BF.x+(p.rang%2 ? .45 : -.45), BF.z+1.40, { v: 1.6, tant })) { yield* tourner(p, Math.PI); while (tant()) { p.geste = BF.fete > 0 ? 'leve' : null; yield; } } },
-  // The night round: from door to door; he lights each one, opens it, goes in, sweeps the room with his torch and comes out. At the end, the lower deck.
+  // The night round: from door to door; he lights each one, opens it, goes in, sweeps the room with his torch and comes out. Through the office, the quarters behind it; at the end, the lower deck.
   *ronde(p, tant) {
-    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const devant = s => s.pont ? { s, x: jonction(), z: s.entree.z, r: s.entree.r } : { s, x: s.x+s.porte, z: s.haut ? PROF+1.75 : PROF+COULOIR-1.35, r: s.haut ? Math.PI : 0 };
-    const P = PLAN.salles.filter(s => !s.pont).map(devant).sort((a, b) => a.x-b.x), bas = [salle('#quartiers'), salle('#machines')].map(devant); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
+    p.outil = 'lampe'; p.geste = 'eclaire'; p.balaye = 0; const devant = s => s.fond || s.genre === 'eteint' ? { s, ...s.entree } : s.pont ? { s, x: jonction(), z: s.entree.z, r: s.entree.r } : { s, x: s.x+s.porte, z: s.haut ? PROF+1.75 : PROF+COULOIR-1.35, r: s.haut ? Math.PI : 0 };
+    const P = PLAN.salles.filter(s => !s.pont).map(devant).sort((a, b) => a.x-b.x).flatMap(q => q.s.genre === 'bureau' ? [q, devant(salle('#quartiers'))] : [q]), bas = ['#equipage', '#eteintes', '#machines'].map(salle).filter(Boolean).map(devant); let i = p.net ? Math.floor(P.length*.45) : 0, sens = 1;
     const regarde = function* (d, a) { for (let t = 0; t < d && tant(); t += p.dt) { p.balaye = a*S(t/d*TAU)*doux(0, .4, t)*(1-doux(d-.3, d, t)); yield; } p.balaye = 0; };
     const inspecte = function* (q) {
       const net = p.net; if (!(yield* va(p, q.x, q.z, { v: 1.05, tant }))) return false; if (net) p.r = q.r; yield* tourner(p, q.r, 4); yield* regarde(1.1, .22); const ou = guet(q.s);
       if (!(yield* aller(p, ou.x, ou.z, { v: 1.15, tant }))) return false; yield* tourner(p, ou.r, 4); yield* regarde(3, .75); return yield* aller(p, q.x, q.z, { v: 1.15, tant });
     };
-    while (tant()) { if (!(yield* inspecte(P[i]))) break; i += sens; if (i >= P.length || i < 0) { sens = -sens; i = borne(i, 0, P.length-1); for (const q of bas) if (!(yield* inspecte(q))) break; } } p.geste = null; p.outil = null;
+    const T0 = tant; tant = () => T0() && !VIE.pour(p);   // someone is up (vie.js): it deals with them, then goes on where it was
+    while (T0()) { if (VIE.pour(p)) { yield* VIE.garde(p, T0); p.balaye = 0; p.geste = 'eclaire'; continue; } if (!(yield* inspecte(P[i]))) { if (T0() && VIE.pour(p)) continue; break; } i += sens; if (i >= P.length || i < 0) { sens = -sens; i = borne(i, 0, P.length-1); for (const q of bas) if (!(yield* inspecte(q))) break; } } p.geste = null; p.outil = null;
   },
   // The bustle: crates and tools between the engine room and the rooms at work
   *porteur(p, tant) {
@@ -265,7 +264,7 @@ function dessService(p) { // same gestures and same hands as the other robots, a
   const g = p.mainG, d = p.mainD; if (p.porte === 'caisse') caisseEn(V, TR(M, (g[0]+d[0])/2, (g[1]+d[1])/2-.15, (g[2]+d[2])/2+.12), p.teinteCaisse || 0x5b8cc0, .9); else if (p.porte === 'dossier') V.boite(TR(M, (g[0]+d[0])/2, (g[1]+d[1])/2-.05, (g[2]+d[2])/2+.04), 0, 0, 0, .34, .26, .03, .008, 0xf0c54c);
 }
 function dessineEquipe(t) {
-  for (const p of equipe) { if (!p.vue || p.fini || p.x < SAS-1 || !p.outil || !p.mainD) continue; const M = corps(p), d = p.mainD, g = p.mainG;
+  for (const p of equipe) { if (!p.vue || p.fini || p.x < SAS-1 && p.z < PROF+COULOIR+.3 || !p.outil || !p.mainD) continue; const M = corps(p), d = p.mainD, g = p.mainG;
     if (p.outil === 'balai') { const x = .16*S(p.t*4.2), m = RY(TR(M, x-.02, 0, .64), .2*S(p.t*4.2)); V.membre(M, [mel(g[0], d[0], -.4), 1.10, g[2]-.06], [x-.02, .09, .62], .020, 0xc99a5c); V.boite(m, 0, .05, 0, .40, .07, .11, .03, 0xd9574e, { fin: 1 }); V.boite(m, 0, 0, .01, .38, .06, .09, .01, 0xf2d79a); }
     else if (p.outil === 'cle') { const m = RX(TR(M, d[0], d[1], d[2]), .5-1.1*ABS(S(p.t*9))); V.boite(m, 0, -.04, .02, .045, .34, .035, .015, 0xdfe6ec); for (const k of [-1, 1]) V.boite(m, k*.045, .28, .02, .04, .10, .04, .012, 0xdfe6ec); V.boite(m, 0, .25, .02, .12, .05, .04, .012, 0xdfe6ec); }
     else if (p.outil === 'froid') { V.cyl(M, 0, .42, -.30, .11, .42, .04, 0x8fdcff); V.cyl(M, 0, .84, -.30, .04, .06, .01, 0x33404f); V.boite(M, d[0], d[1]-.02, d[2]+.10, .07, .07, .22, .02, 0x33404f); V.membre(M, [.08, .80, -.28], d, .018, 0x33404f); if (p.souffle) halo(pt(M, d[0], d[1]+.02, d[2]+.12), .5, 0xaee6ff, .5); }
@@ -293,7 +292,7 @@ const etoiles = [];
 function nuitDecor() { // lamps at floor level in the corridor, one night light per room: off during the day
   lampes = []; veilleuses = []; const P = PLAN.salles.filter(s => s.haut).map(s => s.x+s.porte), lampe = (x, z, r) => { const m = RY(TR(ID, x, 0, z), r); D.boite(m, 0, .235, 0, .26, .055, .035, .012, 0x55677d); lampes.push({ m: TR(m, 0, .245, .021), x: x+S(r)*.42, z: z+Math.cos(r)*.42, p: [x+S(r)*.09, .22, z+Math.cos(r)*.09], u: x }); };
   for (let x = 1.0; x < PLAN.L-.9; x += 1.75) if (!P.some(q => ABS(q-x) < 1.0)) lampe(x, PROF+.018, 0); for (let z = PROF+COULOIR+.9; z < PLAN.D; z += 1.75) lampe(PLAN.pont.xp+MUR/2+.018, z, Math.PI/2);
-  for (const s of PLAN.salles) { if (s.pont || s.genre === 'eteint') continue; const c = s.porte > s.l/2 ? -1 : 1, x = s.porte+c*1.02, z = s.haut ? PROF-.26 : .26, M = repere(s); D.boite(M, x, .30, s.haut ? PROF-MUR-.02 : MUR+.03, .15, .19, .04, .015, 0x9fb0c2); const m = TR(M, x, .40, z-(s.haut ? .02 : -.02)); veilleuses.push({ m, p: pt(m, 0, 0, .1), x: s.x+x, z: s.z+z+(s.haut ? -.35 : .35) }); }
+  for (const s of PLAN.salles) { if (s.pont) continue; const c = s.porte > s.l/2 ? -1 : 1, x = s.porte+c*1.02, z = s.haut ? PROF-.26 : .26, M = repere(s); D.boite(M, x, .30, s.haut ? PROF-MUR-.02 : MUR+.03, .15, .19, .04, .015, 0x9fb0c2); const m = TR(M, x, .40, z-(s.haut ? .02 : -.02)); veilleuses.push({ m, p: pt(m, 0, 0, .1), x: s.x+x, z: s.z+z+(s.haut ? -.35 : .35) }); }
 }
 function dessineNuit(t) {
   const n = PC.nuit; if (n < .01) return;
@@ -367,9 +366,7 @@ function distribue(dt) { // who does what, twice a second
   if ((revue -= dt) > 0 && !NET) return; revue = .5; accordeEquipe(); for (const p of equipe) if (!p.scene && !p.fini && !p.part) confie(p, service(p));
   if (nuit() && aspi && !aspi.scene) { aspi.net = NET; confie(aspi, nuitDuChat(aspi)); }
   if (calme()) { const c = cafe(), n = auCafe(LIB).length; let total = 0, pris = !c.sofa; const la = persos.filter(auCanape), qui = la[0] || LIB[n-1]; if (la.length > 1 || la.length && !LIB.includes(qui)) pris = true; for (const k in devs) { const p = devs[k]; if (p.place && p.place.quoi === 'cafe' || p.scene) total++; if (p.scene && p.scene === p.sieste) pris = true; }
-    if (!pris && total < 12 && n && (nuit() || n >= (BF.qui.length ? 1 : 3))) { const p = qui; p.net = NET; p.place = { quoi: 'cafe', i: c.places.findIndex(s => s.t === 9) }; if (confie(p, sieste(p))) p.sieste = p.scene; } if (nuit()) for (const p of auCafe(LIB)) if (p.siege) { p.net = NET; confie(p, dodo(p)); } }
-  // whoever waits for an answer in the middle of the night dozes off standing
-  for (const k in devs) { const p = devs[k], d = nuit() && p.lieu === 'bureau' && !p.scene && !p.part && !p.courses.length; if (d && !p.veille) { p.geste = 'debout'; p.veille = true; } else if (!d && p.veille) { p.veille = p.yeux = false; p.geste = null; dormeurs.delete(p); } if (p.veille && (p.gk >= 1 || NET)) { p.yeux = true; dormeurs.add(p); } }
+    if (!pris && total < 12 && n >= (BF.qui.length ? 1 : 3)) { const p = qui; p.net = NET; p.place = { quoi: 'cafe', i: c.places.findIndex(s => s.t === 9) }; if (confie(p, sieste(p))) p.sieste = p.scene; } }
   if (archiviste && nuit() && !archiviste.scene && !salle('#archives').colis && archiviste.porte !== 'caisse') { archiviste.net = NET; confie(archiviste, veilleArchives(archiviste)); }
 }
 function* veilleArchives(p) { const q = salle('#archives').rond[3], tant = () => nuit() && !salle('#archives').colis; if (yield* va(p, q.x, q.z, { v: .9, tant })) { yield* tourner(p, q.r, 5); p.regard = 0; p.mode = 'debout'; p.eteint = true; dormeurs.add(p); while (tant()) yield; dormeurs.delete(p); p.eteint = false; } }

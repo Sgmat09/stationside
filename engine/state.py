@@ -1,6 +1,6 @@
 """The state shown by the page (docs/PROTOCOL.md, part 2), made from the sources, the computer and what is remembered.
 
-Remembered in <home>: rooms.json (order of the rooms), done.json (archives), notes.json (left by the sessions that have finished), tasks.json (pace of the running tasks), rhythm.json (absence, night)."""
+Remembered in <home>: rooms.json (order of the rooms, and the host of each conversation), done.json (archives), notes.json (left by the sessions that have finished), tasks.json (pace of the running tasks), rhythm.json (absence, night)."""
 import importlib
 import os
 import threading
@@ -110,6 +110,8 @@ class Engine:
         read = lambda name: config.read_json(os.path.join(home, name + '.json'), {})
         order = read('rooms').get('order')
         self.order = [i for i in order if isinstance(i, str)] if isinstance(order, list) else []
+        hosts = read('rooms').get('hosts')  # conversation → what it runs in: going back changes the first, never the second
+        self.hosts = {i: h for i, h in hosts.items() if isinstance(h, str)} if isinstance(hosts, dict) else {}
         self.archives = {i: a for i, a in read('done').items() if isinstance(a, dict) and isinstance(a.get('date'), (int, float))
                          and 0 < a['date'] < time.time() + 86400 and 'ok' in a and 'duration' in a
                          and all(isinstance(a.get(k), str) for k in ('title', 'result', 'room', 'room_name'))}
@@ -244,6 +246,7 @@ class Engine:
                 if x['on']:
                     sent.setdefault(x['on'], set()).add(x['name'])
         self.computers.news(sent)
+        self.attempt('order', lambda: self.follow(sessions))
         self.attempt('notes', lambda: self.take_notes(now, sessions, rooms))
         for i in [i for i in self.kinds if i not in rooms]:
             del self.kinds[i]
@@ -291,7 +294,7 @@ class Engine:
         activity = x.get('activity', '')
         if state == 'running' and not activity:
             activity = t('Waits for a program')
-        return dict(id=i, name=x['name'], state=state, kind=kind, since=duration(now - (x.get('since') or now)), activity=activity, question=x.get('question', ''), no_dev=False,
+        return dict(id=i, name=x['name'], state=state, kind=kind, since=duration(now - (x.get('since') or now)), idle_since=(x.get('since') or None) if state == 'idle' else None, activity=activity, question=x.get('question', ''), no_dev=False,
                     agents=[dict(id=a['id'], name=a['name'], activity=a['activity']) for a in x.get('agents', [])] if state != 'idle' else [], tasks=tasks, uses=self.machine.shares.uses(i))
 
     def task(self, now, x, y, cores):
@@ -405,6 +408,22 @@ class Engine:
         self.sent = {k: v for k, v in self.sent.items() if now - v[0] < 2 * MESSAGES}
         return sorted(out, key=lambda m: m['date'])[-60:]
 
+    def follow(self, sessions):
+        """Going back gives a session another conversation: it keeps its room, and its old note has been read."""
+        first = {self.hosts[i]: i for i in reversed(self.order) if i in self.hosts}
+        for i, host in [(i, x['host']) for i, x in sessions.items() if x.get('host')]:
+            before = first.get(host)
+            if i in self.order or before in sessions:
+                before = None
+            if before:
+                self.order[self.order.index(before)] = first[host] = i
+                self.notes.pop(before, None)
+            if before or self.hosts.get(i) != host:
+                self.hosts.pop(i, None)
+                self.hosts[i] = host
+        for i in [i for i in self.hosts if i not in sessions][:max(0, len(self.hosts) - 200)]:
+            del self.hosts[i]
+
     def in_order(self, lit):
         """Each room keeps its place; a new one goes at the end."""
         new = [i for i in lit if i not in self.order]
@@ -422,11 +441,11 @@ class Engine:
     def save(self):
         if not self.keep:
             return
-        for name, d in (('rooms', dict(order=self.order)), ('done', self.archives), ('notes', dict(notes=dict(self.notes), working=dict(self.working))), ('tasks', self.tasks.known if self.tasks.changed else None), ('rhythm', self.machine.keep())):
+        for name, d in (('rooms', dict(order=self.order, hosts=self.hosts)), ('done', self.archives), ('notes', dict(notes=dict(self.notes), working=dict(self.working))), ('tasks', self.tasks.known if self.tasks.changed else None), ('rhythm', self.machine.keep())):
             if d is not None and (name == 'tasks' or self.saved.get(name) != d):
                 try:
                     config.write_json(os.path.join(self.home, name + '.json'), d)
-                    self.saved[name] = dict(d) if name != 'rooms' else dict(order=list(self.order))
+                    self.saved[name] = dict(d) if name != 'rooms' else dict(order=list(self.order), hosts=dict(self.hosts))
                     if name == 'tasks':
                         self.tasks.changed = False
                 except (OSError, ValueError):

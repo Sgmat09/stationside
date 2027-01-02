@@ -18,7 +18,7 @@ MODULES.push((() => {
   };
   const fait = (p, geste, s, bond = 0) => { p.elan = geste; p.elanFin = temps+s; p.elanBond = bond; };
   function pasGestes(dt) {
-    for (const p of persos) { if (!p.elan) continue; const h = p.genre === 'humain';
+    for (const p of persos) { if (!p.elan) continue; if (p.couchette) { p.elan = null; continue; } const h = p.genre === 'humain';
       if (p.elanFin < temps) { p.y = Math.max(0, p.y-dt*1.2); if (!p.y) p.elan = null; continue; }
       if (p.porte === 'caisse' || p.porte === 'dossier' || p.lieu === 'lit') { p.y = 0; continue; }
       GESTES[p.elan](p, temps, h, h ? (p.hS || .6)+.36 : .66); for (let i = 0; i < 3; i++) { p.mg[i] += (bG[i]-p.mg[i])*.7; p.md[i] += (bD[i]-p.md[i])*.7; }
@@ -38,12 +38,12 @@ MODULES.push((() => {
     D.boite(M, .43, 0, 1.84, .46, .46, .42, .04, COUL.bois); D.boite(M, .43, .46, 1.84, .50, .04, .46, .015, COUL.boisClair); D.boite(M, .665, .24, 1.84, .012, .14, .30, .005, COUL.boisClair); D.boule(M, .68, .31, 1.84, .02, or); D.cyl(M, .40, .50, 1.80, .085, .03, .01, or); D.cyl(M, .40, .53, 1.80, .025, .13, .008, or); livres(M, .50, .50, 1.95, 2, 31); bloc(s, .18, 1.60, .70, 2.08); chevet = TR(M, .40, .64, 1.80);
     // low bookcase at the back, right of the porthole, with its keepsakes
     rayonnage(M, 4.00, .30, 1.14, 1.02, 0, 7); D.boule(M, 3.66, 1.21, .30, .14, 0x4f86b8); D.cyl(M, 3.66, 1.05, .30, .09, .04, .01, or); D.boite(M, 4.02, 1.06, .30, .26, .20, .03, .01, or); D.boite(M, 4.02, 1.08, .318, .21, .15, .012, .004, 0x8fd0e8); D.cyl(M, 4.36, 1.06, .30, .07, .10, .02, COUL.terre, { tp: -.2 }); for (const [x, y] of [[-.05, 1.22], [.05, 1.24], [0, 1.30]]) D.boule(M, 4.36+x, y, .30, .075, COUL.vert3); bloc(s, 3.40, .1, 4.60, .50);
-    cadre(M, .62, .84, .10, .52, .40, 0); guirlande(s, M, .25, 4.45, 1.40, .14);
+    cadre(M, .62, .84, .10, .52, .40, 0); guirlande(s, M, .25, s.l-.25, 2.20, .14);
     // the lounge corner: sofa, coffee table, armchair, floor lamp
     canape(M, .56, 3.52, Math.PI/2, 1.62, 0xc9694a); D.boite(M, .60, .44, 3.06, .15, .30, .32, .07, or, { fin: 1, rz: .3 }); bloc(s, .12, 2.68, .98, 4.36); D.cyl(M, 1.70, 0, 3.52, .23, .03, .01, 0x3d4a5b); D.cyl(M, 1.70, .03, 3.52, .04, .34, .01, 0x3d4a5b); D.cyl(M, 1.70, .36, 3.52, .40, .05, .02, COUL.bois); blocRond(s, 1.70, 3.52, .40, .2); tasseChaude(s, M, 1.58, .41, 3.40, or); livres(M, 1.82, .41, 3.62, 2, 5);
-    fauteuil(M, 2.80, 3.74, -2.0, 0x3f7f7a); bloc(s, 2.40, 3.34, 3.20, 4.14); lampadaire(s, M, .36, 4.78, 0xf0d9a8, .52); plante(M, 2.10, 4.72, 1.0, 1); bloc(s, 1.92, 4.54, 2.28, 4.90);
-    // the model of their ship, on a lit stand
-    D.cyl(M, 3.92, 0, 4.28, .46, .06, .02, COUL.boisFonce); D.cyl(M, 3.92, .06, 4.28, .34, .40, .03, 0x33456e); D.cyl(M, 3.92, .46, 4.28, .40, .05, .02, COUL.boisFonce); D.cyl(M, 3.92, .505, 4.28, .31, .012, .004, 0x8fd8ff, { e: .85 }); blocRond(s, 3.92, 4.28, .46, .2); socle = TR(M, 3.92, .96, 4.28);
+    fauteuil(M, 2.80, 3.74, -2.0, 0x3f7f7a); bloc(s, 2.40, 3.34, 3.20, 4.14); lampadaire(s, M, .36, 2.40, 0xf0d9a8, .52); plante(M, 1.72, 4.40, .9, 1); bloc(s, 1.54, 4.22, 1.90, 4.58);
+    // the model of their ship, on a lit stand, near the porthole
+    const xm = s.l-.80; D.cyl(M, xm, 0, 1.62, .46, .06, .02, COUL.boisFonce); D.cyl(M, xm, .06, 1.62, .34, .40, .03, 0x33456e); D.cyl(M, xm, .46, 1.62, .40, .05, .02, COUL.boisFonce); D.cyl(M, xm, .505, 1.62, .31, .012, .004, 0x8fd8ff, { e: .85 }); blocRond(s, xm, 1.62, .46, .2); socle = TR(M, xm, .96, 1.62);
   }
   function maquette(t) { // it turns slowly above its stand
     const m = RZ(RY(TR(socle, 0, .03*Math.sin(t*.9), 0), t*.22), .07), b = 0xeef1f4, F = { fin: 1 }; V.boite(m, 0, -.09, .02, .20, .17, .86, .07, b, F); V.boite(m, 0, -.05, .52, .13, .11, .34, .05, b, F); V.boite(m, 0, .05, .22, .11, .09, .26, .04, 0x1d3a5e, F); V.boite(m, 0, .07, -.18, .13, .08, .34, .03, 0x2f4b86, F);
@@ -114,7 +114,7 @@ MODULES.push((() => {
   function cerne(s, k) { if (k < .02) return; const M = repere(s), o = { e: k }; for (const [x, z, a, b] of [[s.l/2, .15, s.l-.2, .08], [s.l/2, s.p-.24, s.l-.2, .08], [.15, s.p/2, .08, s.p-.3], [s.l-.15, s.p/2, .08, s.p-.3]]) V.boite(M, x, .03, z, a, .014, b, .004, 0xff3020, o); }   // a red edge on the floor, around the room
 
   // The party: a golden star bursts out in the middle of the room, confetti, coloured spotlights, and the crew dances
-  const rappele = p => { const e = sess(p.id); return p.part || !e || lieuVoulu(e) === 'bureau'; };   // their session is leaving or waits for an answer: the party stops there
+  const rappele = p => { const e = sess(p.id); return p.part || !e || e.etat === 'attend'; };   // their session is leaving or waits for an answer: the party stops there
   function* danseur(p, sc) { const r0 = p.r; let t = -.12*(p.n%5); p.mode = 'debout'; while (!sc.fini && !p.part && t < sc.duree-.6) { t += p.dt; if (t > 0) { fait(p, 'danse', .25, .12); const q = t % 4; p.r = r0+(q > 2.8 ? Math.PI*2*doux(2.8, 3.9, q) : .42*Math.sin(q*Math.PI*2/1.4)); } yield; } p.r = r0; }
   function* heureux(p, sc) { yield* lever(p); p.lieu = 'route'; p.mode = 'debout'; p.porte = null; bulle(p, sc.grand ? T('We did it!') : T('Done!'), 'ok', sc.grand ? 5 : 3); yield* tourner(p, .45); while (!sc.fini && !rappele(p) && sc.t < sc.duree-1.1) { fait(p, 'hourra', .25, .15); yield; } }
   function pluie(x, y, z, vx, vy, vz, n, ecart) { for (let i = 0; i < n; i++) { const a = Math.random()*6.283, r = Math.sqrt(Math.random())*ecart; grains.met('confetti', x, y, z, vx+Math.sin(a)*r, vy*(.65+.6*Math.random()), vz+Math.cos(a)*r, 0, .082); } }   // confetti large enough to be seen from far away
@@ -206,12 +206,12 @@ MODULES.push((() => {
     if (joue) pasScenes(0);   // at once: the dev celebrates before carrying their crate away
   }
 
-  // ───────────── The "busy" sign, which rises behind the wall of the desk when the computer is reserved ─────────────
+  // ───────────── The "busy" sign, which rises behind the back wall, above their quarters, when the computer is reserved ─────────────
   let occupe = 0;
   function montreOccupe(t) {
     if (occupe < .01) return; const M = TR(panneau, 0, mel(1.60, 2.40, doux(0, 1, occupe)), 0), v = doux(.7, 1, occupe)*(.86+.14*Math.sin(t*2.2)), c = 0xff4a38; V.boite(M, 0, 0, 0, 2.36, .74, .10, .05, 0x1b222e, { fin: 1 }); for (const y of [.035, .655]) V.boite(M, 0, y, .045, 2.22, .045, .03, .015, c, { e: v }); for (const x of [-1.11, 1.11]) V.boite(M, x, .035, .045, .045, .665, .03, .015, c, { e: v }); for (const x of [-.8, .8]) V.boite(M, x, -.9, -.02, .09, .92, .06, .02, 0x5c6c80);
     MACHINES.ecrit(V, TR(M, 0, .34, .06), MACHINES.dessinable(T('BUSY'), 'BUSY'), .068, 0xffd9cf, v*1.1, .068, 1.9); for (let i = 0; i < 4; i++) halo([M[9]+(i-1.5)*.58, M[10]+.36, M[11]+.15], .95, c, .26*v);
-    const s = salle('#bureau'); lumiere(s.x+s.l-1.4, s.z+1.3, 2.3, 0xff5a40, .55*v);
+    lumiere(panneau[9], PLAN.N+1.3, 2.3, 0xff5a40, .55*v);
   }
 
   // What those brought in wear: helmet and rotating light, extinguisher, bow tie
@@ -223,7 +223,7 @@ MODULES.push((() => {
 
   return {
     nom: 'moments',
-    batis() { moiToujours = true; reglages(); meubleQuartiers(); const b = salle('#bureau'); panneau = TR(repere(b), b.l-1.38, 0, -.17); if (!vuM('memory')) { const m = q => q.genre === 'memoire'; petites.filter(m).forEach(finit); petites = petites.filter(q => !m(q)); file = file.filter(q => !m(q)); if (grande && m(grande)) { finit(grande); grande = null; } }   // the stack has just been hidden
+    batis() { moiToujours = true; reglages(); meubleQuartiers(); const b = salle('#bureau'); panneau = TR(ID, b.x+b.l-1.5, 0, PLAN.N-.17); if (!vuM('memory')) { const m = q => q.genre === 'memoire'; petites.filter(m).forEach(finit); petites = petites.filter(q => !m(q)); file = file.filter(q => !m(q)); if (grande && m(grande)) { finit(grande); grande = null; } }   // the stack has just been hidden
       for (const sc of [...petites, grande]) if (sc && sc.genre === 'memoire' && sc.parti) sc.appel = true; },
     recu(av, n, direct) {
       if (direct) { oublie(); occupe = pcPris ? 1 : 0; dossierFin = 0; if (moi && !n.pc.present) { moi.lit = { a: 1, s: n.pc.nuit ? 1 : 0, t: 0 }; borde(moi); confie(moi, absence(moi)); } }

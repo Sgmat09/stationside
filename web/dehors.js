@@ -3,7 +3,7 @@
 'use strict';
 
 // Far away, placed relative to the starting view (fraction of the screen), behind everything else
-const LOIN = [{ e: [.572, .118], p: null }, { e: [.062, .150], p: null }];
+const LOIN = [{ e: [.400, .100], p: null }, { e: [.062, .150], p: null }];
 const eclats = [];                                   // lights of the docked ships: position, colour, rhythm
 
 function cargo(m, c) { // docked cargo ship, nose towards us

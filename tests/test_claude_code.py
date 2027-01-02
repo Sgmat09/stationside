@@ -196,7 +196,7 @@ class Sessions(Case):
         self.assertEqual((s['answered']['activity'], s['error']['activity']), ('Reads the code', 'Stopped on an error'))
         self.assertAlmostEqual(time.time() - s['question']['since'], 7800, delta=5)
         self.assertEqual(s['rest']['aliases'], ['local_rest', '\\\\.\\pipe\\msg-rest'])
-        self.assertEqual(set(s['rest']), {'id', 'name', 'state', 'activity', 'question', 'kind', 'agents', 'tasks', 'messages', 'pid', 'since', 'updated', 'started', 'aliases', 'last'})
+        self.assertEqual(set(s['rest']), {'id', 'name', 'state', 'activity', 'question', 'kind', 'agents', 'tasks', 'messages', 'pid', 'since', 'updated', 'started', 'host', 'aliases', 'last'})
 
     def test_without_status(self):
         self.assertEqual(self.one(told('Do it', 60), tool('Bash', dict(command='ls')), status=None)['state'], 'working')
@@ -288,6 +288,27 @@ class HelpersAndWorkflows(Case):
     def helper(self, n, age=5, text=None, **card):
         self.write(*self.OWN, f'agent-{n}.meta.json', text=json.dumps(dict(description=n, **card)))
         self.write(*self.OWN, f'agent-{n}.jsonl', text=text or self.BODY, age=age)
+
+    def test_going_back_in_a_conversation_leaves_no_empty_room(self):
+        self.open('a', told('Do it', 60), status='busy')
+        self.write('projects', 'p', 'conv-a', 'subagents', 'workflows', 'wf_old', 'journal.jsonl', text=lines(dict(type='started', agentId='w', label='page')))
+        self.write('projects', 'p', 'conv-a', 'subagents', 'workflows', 'wf_old', 'agent-w.jsonl', text=lines(told('Read', 30)))
+        self.assertEqual(list(self.read()), ['a'])
+        self.open('a', status='busy', sessionId='conv-b')  # same program, another conversation
+        self.write('projects', 'p', 'conv-b.jsonl', text=lines(told('Otherwise', 5)))
+        self.assertEqual({i: len(x['agents']) for i, x in self.read(20).items()}, {'b': 0})
+
+    def test_a_session_started_again_has_one_room(self):
+        self.open('a', told('Do it', 60), status='busy')
+        twin = dict(status='busy', sessionId='conv-b', hostSessionId='local_a')
+        self.open('twin', startedAt=time.time() * 1000, **twin)  # its old program is still closing
+        self.assertEqual(list(self.read()), ['a'])
+        self.open('twin', startedAt=(time.time() - 300) * 1000, **twin)  # two programs that stay: nothing is hidden
+        self.assertEqual(sorted(self.read()), ['a', 'b'])
+        self.open('twin', startedAt=time.time() * 1000, **twin)  # already seen: never hidden
+        self.assertEqual(sorted(self.read()), ['a', 'b'])
+        os.remove(os.path.join(self.base, 'sessions', 'a.json'))
+        self.assertEqual(list(self.read()), ['b'])
 
     def test_helpers(self):
         for n, age, card in (('alive', 5, {}), ('over', 5, dict(finished=True)), ('dead', 5 * 3600, {}), ('silent', 70 * 60, {})):

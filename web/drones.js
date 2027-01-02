@@ -65,7 +65,7 @@ const DRONES = (() => {
     for (const a of [-1, 1]) V.s.met(TR(M, a*.05, -.002, .222), .022, dit ? .012+.014*Math.abs(Math.sin(t*11)) : .022, .01, .009, 0x6fe8ff, 1.2);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = a*.30, z = b*.27; V.membre(M, [a*.12, .01, b*.12], [x, .05, z], .020, 0x6d7d90); V.cyl(M, x, .02, z, .035, .07, .012, 0x33404f); V.cyl(M, x, .085, z, .165, .012, .004, 0x9fb3c8); V.boite(RY(TR(M, x, .098, z), t*31*a*b+v.n), 0, 0, 0, .30, .008, .03, .003, 0x4d5c6e); }   // the propellers
     if (v.phase !== 'rentre') { V.boite(M, 0, -.30, .02, .30, .19, .035, .01, 0xf0c54c); V.boite(M, 0, -.29, .042, .24, .13, .008, .003, 0xfaf7ee, { e: .15 }); for (const a of [-1, 1]) V.membre(M, [a*.10, -.08, .02], [a*.10, -.13, .02], .012, 0x33404f); }   // the envelope, left on the spot
-    halo(pt(M, 0, .02, .24), .42*k, 0x6fe8ff, .45*v.k); halo(pt(M, 0, .12, -.18), .30*k, v.n%2 ? 0xff8a5a : 0x6cf09a, .5*v.k*Math.max(0, Math.sin(t*6+v.n))); if (v.x > SAS+.3 && v.x < PLAN.L-.3 && v.z > .3 && v.z < PLAN.D-.3) taches.push([v.x, v.z, .034, .30*v.k]);
+    halo(pt(M, 0, .02, .24), .42*k, 0x6fe8ff, .45*v.k); halo(pt(M, 0, .12, -.18), .30*k, v.n%2 ? 0xff8a5a : 0x6cf09a, .5*v.k*Math.max(0, Math.sin(t*6+v.n))); if (PLAN.dedans(v.x, v.z)) taches.push([v.x, v.z, .034, .30*v.k]);
     if (dit) { const f = doux(0, .3, v.t)*(1-doux(LIT-.4, LIT, v.t)); lumiere(v.x, v.z, 1.7, 0x8fdcff, .5*f); if (v.t < LIT-.5) bulles.push(['mot', v.texte, v.x, y+.32, v.z]); }
   }
 

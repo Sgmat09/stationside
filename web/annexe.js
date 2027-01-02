@@ -12,9 +12,9 @@ const ANNEXES = (() => {
   const suivi = t => { for (const e of etat.sessions) for (const w of e.travaux) if (w.nom === t.id) return [e, w]; return [sess(t.session) || null, null]; };
 
   // At the top right of the station whatever its size: a part of the screen in the base view, then a fixed place in space, a little behind
-  function place(c) { // c: the base camera
+  function place(c, glisse) { // c: the base camera
     n = L.length; if (!n) return; const r = Math.min((n < 3 ? .098 : .070)*c.h, (n < 3 ? .054 : .0375)*c.l)/c.k, { R, U, E } = c, pas = Math.min(n < 3 ? .118 : .078, r*2.3*c.k/c.l);
-    L.forEach((a, i) => { const u = (.957-pas*(n-.5-i)-.5)*c.l/c.k, w = (.5-(n < 3 ? .158 : .168))*c.h/c.k; a.g = r/2.25; a.p = [0, 1, 2].map(j => [c.x, c.y, c.z][j]+R[j]*u+U[j]*w-E[j]*24); });
+    L.forEach((a, i) => { const u = (.957-pas*(n-.5-i)-.5)*c.l/c.k, w = (.5-(n < 3 ? .158 : .168))*c.h/c.k; a.g = r/2.25; a.but = [0, 1, 2].map(j => [c.x, c.y, c.z][j]+R[j]*u+U[j]*w-E[j]*24); if (!glisse || !a.p) a.p = [...a.but]; });   // the view has turned: they glide to their new place
   }
   const quai = a => { const M = repereA(a, 0); return pt(M, 1.42, .52, .30); };
   function repereA(a, t) { const M = RY(TR(ID, a.p[0], a.p[1]+a.g*.10*Math.sin(t*.7+a.r), a.p[2]), .10+.04*Math.sin(t*.31+a.r)); for (let i = 0; i < 9; i++) M[i] *= a.g; return M; }
@@ -71,7 +71,7 @@ const ANNEXES = (() => {
         for (const [id, s] of la) if (!vus.has(id)) { course(a, s, false); if (nomDe(s)) raconte(T`${nomDe(s)} sends a job to ${a.o.nom}`); } for (const [id, s] of vus) if (!la.has(id)) { const c = a.courses.findIndex(c => c.vers === s && !c.retour); if (c >= 0) a.courses.splice(c, 1); else course(a, s, true); if (nomDe(s)) raconte(T`${a.o.nom} has finished a job of ${nomDe(s)}`); } });
       if (!memes && avant) { if (ouvert && ouvert[0] === '@' && !nomme(ouvert)) ferme(); if (!reduit) { placeRoutes(); recadre(true); } }
     },
-    pas(dt) { for (const a of L) vol(a, dt); },
+    pas(dt) { for (const a of L) { if (a.but) for (let i = 0; i < 3; i++) a.p[i] += (a.but[i]-a.p[i])*(1-Math.exp(-dt*3)); vol(a, dt); } },
     dessine(t) { if (reduit) return; for (const a of L) { station(a, t, dtVu); navette(a, t); } etiquettes(t); },
     arret() { for (const d of etiq.values()) d.remove(); L = []; },
     fiche(id) {

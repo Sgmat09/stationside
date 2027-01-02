@@ -14,14 +14,14 @@ const ALERTE = (() => {
 
   // An idle dev runs to the desk, works there a while, then goes back to the break
   function* auPoste(p, rang) {
-    const tant = () => !p.part && !!sess(p.id) && !!salle(p.id); p.etiq = null; p.v = 0; yield* attendre(p, .3+rang*.35, tant); p.porte = null; if (p.siege) yield* lever(p); while (p.assis > 0) { p.assis = Math.max(0, p.assis-p.dt*3); yield; } rendre(p); p.mode = 'debout'; p.lieu = 'route'; if (!tant()) return;
+    const tant = () => !p.part && !!sess(p.id) && !!salle(p.id); p.etiq = null; p.v = 0; yield* attendre(p, .3+rang*.35, tant); p.porte = null; if (p.siege || p.couchette) yield* lever(p); while (p.assis > 0) { p.assis = Math.max(0, p.assis-p.dt*3); yield; } rendre(p); p.mode = 'debout'; p.lieu = 'route'; if (!tant()) return;
     if (rang < 3) bulle(p, [T('Back to my desk!'), T('Coming!'), T('Quick, quick!')][rang], 'ok', 2); const s = salle(p.id).siege; if (!(yield* aller(p, s.ax, s.az, { v: 3.3, tant })) || !salle(p.id)) return;
     if (yield* asseoir(p, salle(p.id).siege, tant)) { // stays as long as the alert is new; if it ends first, takes a breather with the others
       p.lieu = 'salle'; p.mode = 'tape'; const fin = temps+20+rang*2; while (temps < fin && voulu === 2 && tant() && !p.courses.length && sess(p.id).etat === 'repos') { if (!(p.ecoute > 0)) p.mode = 'tape'; p.regard = Math.sin(temps*.9+rang) > .8 ? .5 : 0; yield; } p.pauseA = voulu === 2 ? 0 : temps+9; }
   }
   function annonce(texte, genre, d) { const L = humains(q => q.lieu === 'salle' && !(q.ecoute > 0)), p = L.find(q => sess(q.id) && sess(q.id).etat === 'travail') || L[0] || (moi && moi.vue && moi.lieu !== 'lit' ? moi : null); if (!p) return; bulle(p, texte, genre, d); p.elan = 'hourra'; p.elanFin = temps+1.6; p.elanBond = 0; }
   function appelle() { // those finishing a game of table football come as soon as they let go of the handles
-    if (temps > appelFin) return; for (const p of humains(q => (q.lieu === 'cafe' || q.lieu === 'route') && !appeles.has(q.id) && sess(q.id) && sess(q.id).etat === 'repos')) if (confie(p, auPoste(p, appeles.size))) appeles.add(p.id);
+    if (temps > appelFin) return; for (const p of humains(q => (q.lieu === 'cafe' || q.lieu === 'lits' || q.lieu === 'route') && !appeles.has(q.id) && sess(q.id) && sess(q.id).etat === 'repos')) if (confie(p, auPoste(p, appeles.size))) appeles.add(p.id);
   }
   function change(avant, n) {
     if (n > avant) { if (temps-dit[n] > ENCORE) { raconte(n === 2 ? T('Red alert: the PC is flat out') : T('Yellow alert: the PC is busy')); dit[n] = temps; dite = n; } }
@@ -62,7 +62,7 @@ const ALERTE = (() => {
     nom: 'alerte', jaune: 0, rouge: 0, bat: 0, get niveau() { return voulu; },
     batis() {
       rampes = []; lettres = []; const pose = (x0, x1, y, z) => { const n = Math.max(1, Math.round((x1-x0)/.62)), l = (x1-x0)/n; for (let i = 0; i < n; i++) rampes.push({ x: x0+(i+.5)*l, y, z, l: l-.10 }); };
-      for (const s of PLAN.salles) { if (s.pont) pose(s.x+.25, s.x+s.l-.25, s.hMur-.15, s.z+.11); else if (s.haut) pose(s.x+.2, s.x+s.l-.2, 2.21, .125); else for (const [a, b] of [[.12, s.porte-.85], [s.porte+.85, s.l-.12]]) if (b-a > .5) pose(s.x+a, s.x+b, 1.835, s.z+.08); }
+      for (const s of PLAN.salles) { if (s.pont) pose(s.x+.25, s.x+s.l-.25, s.hMur-.15, s.z+.11); else if (s.haut) pose(s.x+.2, (s.genre === 'bureau' ? salle('#quartiers').x : s.x+s.l)-.2, 2.21, .125); else for (const [a, b] of [[.12, s.porte-.85], [s.porte+.85, s.l-.12]]) if (b-a > .5) pose(s.x+a, s.x+b, 1.835, s.z+.08); }
       const L = PLAN.L-1, n = Math.max(1, Math.floor(L/13)); for (let i = 0; i < n; i++) lettres.push(.5+L*(i+.5)/n);
       for (const k in devs) if (devs[k].ouf) lache(devs[k]); appeles.clear();   // a runner stopped on the way by the new layout is called again
     },

@@ -11,11 +11,13 @@ const GUIDE = (() => {
       [T('The little robots'), T('One robot for each agent started by the session. It comes in through the airlock, works in the room, then leaves when it is done.'), 'montre=agents', 'analysis'],
       [T('The blinking racks'), T('A calculation is running for this session. The more power it takes, the more racks light up.'), 'montre=rien', 'analysis'],
       [T('A “?” in front of your desk'), T('The session asked you a question: its dev comes to wait in front of your desk.'), 'montre=attend', '#bureau'],
+      [T('The note left for the night'), T('At night, the dev who needs your answer does not stay standing: it leaves a note with the question and goes to bed. The note stays until you answer, or until the morning.'), 'montre=mot&regime=tranquille', '#bureau'],
       [T('“Thanks!” and back to work'), T('You answered: the dev goes back to the room and resumes work.'), 'montre=repond', '#bureau'],
       [T('An orange “!” on the racks'), T('A task is stalled: it should be moving forward, but nothing is computing any more.'), 'montre=rien', 'release'],
       [T('The lightning bolt and the golden cable'), T('The session taking the most resources right now. The label says which one and how much.'), 'montre=rien', 'analysis'],
       [T('The break at the cafeteria'), T('The session has nothing to do: its dev is idle.'), 'montre=rien', '#cafe'],
-      [T('The sleep pods'), T('Sessions with nothing new for a long time. Their dev wakes up as soon as they resume.'), 'montre=rien', '#eteintes']]],
+      [T('A bed in the crew quarters'), T('The session has been idle for more than half an hour: its dev goes to bed. At night, everyone who is idle sleeps here.'), 'montre=rien', '#equipage'],
+      [T('The sleep pods'), T('Sessions with nothing new for a long time, at the far end of the crew quarters. Their dev wakes up as soon as they resume.'), 'montre=rien', '#eteintes']]],
     [T('The work of a session'), [
       [T('The forge'), T('The session is building: two arms put a small ship together, piece by piece, at the pace of the computation.'), 'genre=compile', 'website'],
       [T('The shooting range'), T('The session is running tests. A green target is a test that passed, a target that stays red is a test that failed.'), 'genre=essais', 'website'],
@@ -41,11 +43,12 @@ const GUIDE = (() => {
       [T('Time to relax'), T('The PC is quiet: table football, chess, naps, and the robots clean up or dance.'), 'regime=tranquille', '#cafe'],
       [T('The yellow alert'), T('The PC is busy. You choose the level that sets it off in the options.'), 'montre=rien&regime=charge', '*'],
       [T('The red alert'), T('The PC is almost flat out: steam, red light, and everyone runs to their station.'), 'montre=rien&regime=fond', '*'],
-      [T('The night'), T('Nothing has been working for a while: the lights go down, everyone sleeps, a robot does its rounds.'), 'nuit=1', '*']]],
+      [T('The night'), T('Nothing has been working for a while: the lights go down, everyone sleeps, a robot does its rounds.'), 'nuit=1', '*'],
+      [T('The midnight snack'), T('Nothing to report, just for a smile: at night, a dev sometimes gets up for a snack. If the guard robot spots them, it chases them back to bed.'), 'montre=escapade&nuit=1', '*']]],
     [T('You'), [
       [T('At your desk'), T('You are at the computer.'), 'montre=rien', '#bureau'],
       [T('The “busy” sign'), T('You took the computer with the button “I’m using the computer” (an option, on Windows): computations slow down to leave you room.'), 'montre=reserve', '#bureau'],
-      [T('Resting in your quarters'), T('You have not touched the mouse or the keyboard for a while.'), 'absent=1', '#quartiers'],
+      [T('Resting in your quarters'), T('You have not touched the mouse or the keyboard for a while: you go through the door behind your desk.'), 'absent=1', '#quartiers'],
       [T('The robot with the folder'), T('You are back: a robot sums up what happened while you were away.'), 'retour=1', '#bureau']]]];
   const TOUT = LISTE.flatMap(([, l]) => l), el = (quoi, o = {}, ...dedans) => { const e = Object.assign(document.createElement(quoi), o); e.append(...dedans); return e; };
   const boite = el('div', { id: 'guide', hidden: true }); boite.setAttribute('role', 'dialog'); boite.setAttribute('aria-label', T('Animations')); let cadre = null, boutons = [], titre, sens, vue, choisi = 0;

@@ -56,6 +56,22 @@ class Notes(Base):
         self.there = [dict(id='s', name='Session', state=state, last=last)]
         return self.e.compose(self.now, self.e.sessions(self.now))['notes']
 
+    def test_going_back_keeps_the_room(self):
+        self.now += 100
+        def rooms(*there):
+            self.there = [dict(id=i, name=i, state='working', host=h) for i, h in there]
+            return [r['id'] for r in self.e.compose(self.now, self.e.sessions(self.now))['rooms']]
+        others = (('b', '2'), ('c', ''))
+        self.assertEqual(rooms(('a', '1'), *others), ['a', 'b', 'c'])
+        self.e.notes['a'] = dict(name='a', date=self.now, worked=90, error=False, text='Done')
+        self.assertEqual(rooms(*others, ('a2', '1')), ['a2', 'b', 'c'])
+        self.assertNotIn('a', self.e.notes)
+        self.assertEqual(rooms(*others, ('a', '1')), ['a', 'b', 'c'])  # back to the first one
+        self.assertEqual(rooms(*others, ('a', '1'), ('a2', '1')), ['a', 'b', 'c', 'a2'])
+        self.e.notes['a'] = dict(name='a', date=self.now, worked=90, error=False, text='Done')
+        self.assertEqual(rooms(*others, ('a2', '1')), ['b', 'c', 'a2'])  # one of the two is closed: the other keeps its own room
+        self.assertIn('a', self.e.notes)
+
     def finish(self, worked, **last):
         self.see('working', text='', turn=worked)
         self.see('idle', 1, **last)
@@ -432,6 +448,7 @@ class State(Base):
             self.assertEqual([len(s['rooms']), len(s['sleeping'])], [1, 0] if there else [0, 1] if there is False else [0, 0], age)
             if there:
                 self.assertEqual(s['rooms'][0]['state'] == 'idle', idle)
+                self.assertEqual(bool(s['rooms'][0]['idle_since']), idle)
 
     def test_messages(self):
         e = self.engine()

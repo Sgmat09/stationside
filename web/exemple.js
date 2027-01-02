@@ -7,7 +7,7 @@
 //   genre=compile|essais|simule|jeu|images|envoi   every room at the same work; genre=tous: one per room
 //   evenement=fini|fini-grand|rate|rate-grand|memoire|memoire-grand   after EVENEMENT_A seconds; several, separated by commas
 //   annonce=1 (to all the other rooms) · annonce=3 (to three)   at the same moment, one drone to each
-//   montre=rien|agents|attend|repond|reserve|message|fini|note|ordinateur   a single little story, for the guide of the animations
+//   montre=rien|agents|attend|repond|reserve|message|fini|note|mot|escapade|ordinateur   a single little story, for the guide of the animations
 //   scenario=tout                          everything, one after the other, in four minutes
 //   amenagement=0 to 7                     every room furnished the same (0 office · 1 corner · 2 shared · 3 lounge · 4 workshop · 5 reading · 6 cockpit · 7 garden)
 //   vitrine=<room>|*                       only that room, or the whole station, without the bars and buttons (the guide shows it so)
@@ -35,7 +35,7 @@ const ETAT_EXEMPLE = {
       travaux: [ { nom: 'app-tests', titre: 'Test suite', fraction: 0.18, fin: '00:25', coeurs: 6, mesure: '1,060 tests out of 5,892 · no failure',
           pourquoi: '5 programs computing', couleur: 'bon', etapes: [['23:35', 'Tests started']], journal: [] } ] },
     { id: 'research', nom: 'Research on solar batteries', etat: 'repos', depuis: '6 h 05', geste: '', agents: [], travaux: [] },
-    { id: 'assistant', nom: 'General assistant', etat: 'repos', depuis: '6 h 10', geste: '', agents: [], travaux: [] },
+    { id: 'assistant', nom: 'General assistant', etat: 'repos', depuis: '12 min', geste: '', agents: [], travaux: [] },
     { id: 'release', nom: 'Desktop app release', etat: 'calcul', depuis: '1 h 20', geste: 'Builds the installer', agents: [],
       travaux: [ { nom: 'build', titre: 'Installer build', fraction: 0.55, fin: '23:40', depasse: true, coeurs: 0, mesure: 'Packaging: 55%',
           pourquoi: 'No computation for 22 min', couleur: 'alerte', etapes: [['22:50', 'Packaging started']], journal: ['[ 55% ] compressing files'] } ] }
@@ -48,7 +48,7 @@ const ETAT_EXEMPLE = {
     { id: 'f3', quand: '19:38', jours: 0, session: 'analysis', titre: 'Full test suite', resultat: '2 failures, fixed right away', bon: false },
     { id: 'f2', quand: '17:29', jours: 0, session: 'analysis', titre: 'Forecast over 14 months', resultat: 'Error margin: 2.2%', bon: true },
     { id: 'f1', quand: '11:05', jours: 2, session: 'research', titre: 'Literature review', resultat: '24 sources compared', bon: true } ],
-  notes: [{ id: 'assistant', nom: 'General assistant', date: 1, quand: '17:33', duree: '38 min', erreur: false, texte: 'The three posters are ready, in both languages.' }],
+  notes: [{ id: 'assistant', nom: 'General assistant', date: 1, quand: '23:31', duree: '38 min', erreur: false, texte: 'The three posters are ready, in both languages.' }],
   messages: [], ordinateurs: []
 };
 // The other computer, only shown by ordinateurs=1 to 4 (or by the guide)
@@ -90,7 +90,7 @@ const GENRES_EXEMPLE = [['compile', 'Builds the app'], ['simule', 'Simulates the
 // A single little story, for the guide of the animations (montre=…); "rien": ordinary life
 const DEMONSTRATIONS = {
   note: [{ a: 1, fait: 'repos', session: 'website', note: 'The three mockups are ready. The third one is the easiest to read.' }],
-  rien: [], agents: [1, 4, 8].map((a, i) => ({ a, fait: 'agent_arrive', session: 'analysis', agent: { id: 'g' + i, nom: 'helper', geste: 'Writes the code' } })).concat({ a: 34, fait: 'agent_part', session: 'analysis', agent: 'g0' }),
+  mot: [{ a: 2, fait: 'nuit', oui: true }], rien: [], escapade: [], agents: [1, 4, 8].map((a, i) => ({ a, fait: 'agent_arrive', session: 'analysis', agent: { id: 'g' + i, nom: 'helper', geste: 'Writes the code' } })).concat({ a: 34, fait: 'agent_part', session: 'analysis', agent: 'g0' }),
   attend: [{ a: 1, fait: 'attend', session: 'website' }], repond: [{ a: 4, fait: 'repond', session: 'translation' }], ordinateur: [{ a: 1.5, fait: 'envoie', session: 'website' }, { a: 17, fait: 'revient', session: 'website' }], reserve: [{ a: 2, fait: 'pc_reserve', oui: true }],
   message: [{ a: 1, fait: 'message', de: 'mobile', vers: 'analysis', texte: 'Are your sales figures final?' }], fini: [{ a: 1, fait: 'fini', session: 'website', titre: 'Three home page mockups', resultat: 'Chosen: the third one' }] };
 const RETOUR_A = 4, EVENEMENT_A = 3;
@@ -100,6 +100,7 @@ const EXEMPLE = (() => {
   const Q = new URLSearchParams(location.search), tout = Q.get('scenario') === 'tout', scenario = tout ? SCENARIO_TOUT : SCENARIO, depart = structuredClone(ETAT_EXEMPLE), n = parseInt(Q.get('salles')), maintenant = new Date().setHours(23, 43, 0, 0) / 1000;   // the hour shown by the demo
   if (n >= 0) depart.sessions = Array.from({ length: Math.min(n, 12) }, (_, i) => { const b = ETAT_EXEMPLE.sessions, c = structuredClone(b[i % b.length]); if (i >= b.length) c.id += '-' + Math.floor(i / b.length + 1); return c; });
   for (const f of depart.finis) { f.date = new Date((maintenant - f.jours * 86400) * 1000).setHours(...f.quand.split(':'), 0, 0) / 1000; f.sessionNom = (ETAT_EXEMPLE.sessions.find(s => s.id === f.session) || {}).nom || ''; }
+  for (const s of depart.sessions) s.pose = maintenant - (s.depuis.startsWith('6 h') ? 21900 : 720);   // only the session idle for six hours is in bed
   if (AMENAGEMENTS[Q.get('amenagement')]) AMENAGEMENTS.splice(0, AMENAGEMENTS.length, AMENAGEMENTS[Q.get('amenagement')]);   // a single one chosen: every room has it
   depart.ordinateurs = structuredClone(ORDINATEURS_EXEMPLE.slice(0, parseInt(Q.get('ordinateurs')) || 0));
   if (Q.get('eteintes') === '0') depart.eteintes = [];
@@ -128,7 +129,7 @@ const EXEMPLE = (() => {
     if (f.fait === 'nuit') { e.pc.nuit = f.oui; return; }
     if (f.fait === 'absent') { e.pc.present = false; return; }
     if (f.fait === 'retour') { Object.assign(e.pc, { present: true, nuit: false, retour: { id: 'r' + tour, absence: '1 h 20', finis: 2, rates: 0, attendent: 1 } }); return; }
-    const s = e.sessions.find(q => q.id === (f.session || f.de)), regle = (etat, geste) => Object.assign(s, { etat, geste, depuis: '1 min', question: '' });
+    const s = e.sessions.find(q => q.id === (f.session || f.de)), regle = (etat, geste) => Object.assign(s, { etat, geste, depuis: '1 min', pose: maintenant + t, question: '' });
     if (f.fait === 'pc_reserve') { if (!main) reserver(f.oui, '01:00'); return; }
     if (!s) return; const tour0 = e.ordinateurs[0];
     if (f.fait === 'envoie' && tour0) { s.travaux.unshift({ nom: 'loin', titre: 'Every screen size', fraction: .05, fin: '00:10', coeurs: 0, ailleurs: tour0.nom, mesure: '', pourquoi: '', couleur: 'bon', etapes: [], journal: [] }); Object.assign(tour0, { processeur: 82, pris: 16, taches: [{ id: 'loin', titre: 'Every screen size', session: s.id, coeurs: 16, depuis: '1 min' }] }); return; }
