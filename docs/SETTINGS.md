@@ -16,7 +16,7 @@ The gear button of the window changes most of them. By hand: create `settings.js
 | `sleep_after_hours` | `24` | A session silent for that long goes to the sleep pods, at the far end of the crew quarters |
 | `archive_days` | `14` | How long finished tasks stay in the archives; older ones are hidden, and erased after 90 days |
 | `away_after_minutes` | `10` | Nothing touched for that long: your character goes to rest |
-| `night_after_minutes` | `20` | No session at work and a calm computer for that long: night falls |
+| `night_after_minutes` | `30` | Idle for that long, a dev leaves the cafeteria for bed. Night falls when nobody is working or in the cafeteria any more |
 | `sources` | both `true` | `reports`: what any AI sends · `claude_code`: the sessions of Claude Code · yours: see CHANGING.md |
 | `sound` | off, `0.5` | `on`, `volume` (0 to 1), then what is heard: `alerts`, `waiting`, `finished`, `messages`, `arrivals`, `ambience` (a low hum, off) |
 | `engine_room` | all `true` | What the engine room shows: `processor`, `graphics`, `memory`, `disks`, `space` (what is left on the disks), `network` |

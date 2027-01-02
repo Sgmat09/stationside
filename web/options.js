@@ -37,7 +37,7 @@ const OPTIONS = (() => {
       { key: 'sleep_after_hours', kind: 'number', label: T('A quiet session falls asleep after (hours)'), min: 1, max: 720 },
       { key: 'archive_days', kind: 'number', label: T('Finished tasks stay in the archives (days)'), min: 1, max: 90, help: T('Older ones are hidden, then erased after 90 days.') },
       { key: 'away_after_minutes', kind: 'number', label: T('You are away after (minutes)'), min: 1, max: 1440, help: T('Without touching the mouse or the keyboard.') },
-      { key: 'night_after_minutes', kind: 'number', label: T('Night falls after (minutes)'), min: 1, max: 1440, help: T('When no session works and the computer is calm.') }]],
+      { key: 'night_after_minutes', kind: 'number', label: T('In bed after (minutes idle)'), min: 1, max: 1440, help: T('Night falls when nobody is working or in the cafeteria any more.') }]],
     [T('Sessions shown'), Object.keys(CONTRACT.settings.sources || {}).map(k => ({ key: 'sources.'+k, kind: 'switch', label: { reports: T('Reports from any AI'), claude_code: 'Claude Code' }[k] || k }))],
     ...(CONTRACT.settings.computers ? [[T('Your other computers'), [
       { key: 'use_computers', kind: 'switch', label: T('Send them computations'), help: T('Switched off: every computation runs on this computer.') }]]] : []),

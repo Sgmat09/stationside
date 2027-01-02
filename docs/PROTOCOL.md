@@ -86,7 +86,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
         network: { received, sent },  // bytes per second through the real network cards; null when unknown
         heaviest,          // id of the room that uses the most of the processor, graphics card or memory; null below 5%
         level,             // "calm", "normal", "busy" (yellow alert), "full" (red alert)
-        night, present,    // no session at work and a calm computer for a while; the human is there
+        night, present,    // nobody at work nor in the cafeteria; the human is there
         back,              // null, or { id, absence: "2 h 10", done, failed, waiting } when the human returns
         reserved, until, slowed, next, schedule: [{ id, text }] },   // "I'm using the computer"; until, next: text or null
   rooms: [{ id, name, state, kind, since, idle_since, activity, question, no_dev,
@@ -105,7 +105,7 @@ The page asks `GET state` every 3 seconds (every 30 when hidden) and shows it. A
   hidden, notice }         // number of tasks left out; one sentence when something could not be read
 ```
 
-`state`: `working`, `running`, `waiting`, `idle`. `idle_since`: when an idle session stopped (seconds), else null; after half an hour its dev goes to bed. `progress`: 0 to 1, or null. `color`: `good`, `waiting`, `alert`. `estimated`: the end was
+`state`: `working`, `running`, `waiting`, `idle`. `idle_since`: when an idle session stopped (seconds), else null; after `night_after_minutes` its dev goes to bed. `progress`: 0 to 1, or null. `color`: `good`, `waiting`, `alert`. `estimated`: the end was
 worked out by the engine, `announced` keeps the one the session gave. `no_dev`: tasks whose session is closed or unknown; the page
 gives them no room, they are read in the list and in the engine room. Rooms keep their order.
 

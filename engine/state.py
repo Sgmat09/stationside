@@ -256,9 +256,11 @@ class Engine:
                      key=lambda i: (rank[rooms[i]['state']], -since[i]))[:int(s['max_rooms'])]
         active = any(r['state'] in ('working', 'running') for r in rooms.values())
         waiting = sum(r['state'] == 'waiting' for r in rooms.values())
+        # still up: at the cafeteria, or waiting at the desk for not too long (lieuVoulu, web/studio.js). An unknown date does not hold the night back
+        up = any(rooms[i]['state'] in ('idle', 'waiting') and sessions[i].get('since') and now - sessions[i]['since'] <= s['night_after_minutes'] * 60 for i in lit)
         self.tasks.forget(now)
         self.archives = {i: a for i, a in self.archives.items() if now - a['date'] <= KEPT_DAYS * 86400}
-        pc = self.attempt('computer', lambda: self.machine.state(now, active)) or dict(cpu=0, gpu=None, memory=0, disks=[], network=None, level='normal', night=False, present=True, playing=False)
+        pc = self.attempt('computer', lambda: self.machine.state(now, active, up)) or dict(cpu=0, gpu=None, memory=0, disks=[], network=None, level='normal', night=False, present=True, playing=False)
         playing = pc.pop('playing', False)
         r = self.attempt('computer', lambda: self.machine.returned(now))
         back = None

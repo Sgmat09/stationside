@@ -135,9 +135,12 @@ class Pace(unittest.TestCase):
         self.assertEqual("calm", self.run_for(6, active=False)["level"])
 
     def test_night(self):
-        self.assertFalse(self.run_for(19 * 60, active=False)["night"])
-        self.assertTrue(self.run_for(2 * 60, active=False)["night"])
-        self.assertFalse(self.run_for(3, active=True)["night"])
+        night = lambda load, **who: (setattr(self.fake, "load", load), self.run_for(60), self.m.state(self.now, **who)["night"])[2]
+        self.assertFalse(night(0, active=False, up=True))  # somebody is at the cafeteria
+        self.assertTrue(night(0, active=False))
+        self.assertFalse(night(0, active=True))
+        self.assertTrue(night(60, active=False))  # the load does not matter…
+        self.assertFalse(night(100, active=False))  # … except a red alert: everyone is up
 
     def test_absence_and_return(self):
         self.run_for(30)

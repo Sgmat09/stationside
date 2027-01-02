@@ -450,6 +450,26 @@ class State(Base):
                 self.assertEqual(s['rooms'][0]['state'] == 'idle', idle)
                 self.assertEqual(bool(s['rooms'][0]['idle_since']), idle)
 
+    def test_night_when_nobody_is_up(self):
+        e, now = self.engine(), time.time()
+        e.machine.state = lambda now, active, up: dict(night=not (active or up))
+        night = lambda: e.compose(now, e.sessions(now))['pc']['night']
+        self.assertTrue(night())  # nobody at all
+        self.report('a')
+        self.age('a', 1000, now)
+        self.assertFalse(night())  # at the cafeteria
+        self.age('a', 1900, now)
+        self.assertTrue(night())  # gone to bed
+        self.report('b', question='?')
+        self.assertFalse(night())  # asked a moment ago
+        self.age('b', 1900, now)
+        self.assertTrue(night())  # has waited long enough: leaves a note, goes to bed
+        self.report('c', state='working')
+        self.assertFalse(night())
+        e.settings['night_after_minutes'] = 40
+        reports.remove(self.home, 'c') if hasattr(reports, 'remove') else os.remove(os.path.join(self.home, 'reports', 'c.json'))
+        self.assertFalse(night())  # a longer break
+
     def test_messages(self):
         e = self.engine()
         for i, name in (('a', 'Alpha'), ('b', 'Beta'), ('c', 'Gamma')):

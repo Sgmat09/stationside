@@ -221,14 +221,15 @@ class Machine:
         if self._absence and not locked and last > self._absence["last"] + 1:
             if now - self._absence["since"] >= away and not playing:
                 self._back = dict(since=self._absence["since"], until=now)
-            self._absence = self._calm = None  # the night ends too
+            self._absence = None
 
     def returned(self, now):
         """The absence the human has just come back from, dict(since, until), during three minutes; else None."""
         return dict(self._back) if self._back and 0 <= now - self._back["until"] < BACK_S else None
 
-    def state(self, now, active):
-        """active: a session is at work."""
+    def state(self, now, active, up=False):
+        """active: a session is at work. up: another one is at the cafeteria, or asked its question not long ago. Neither: it is night, whatever the
+        computer does; only a red alert, which gets everyone up, prevents it."""
         if active or self._level or not self._judged and self._calm is None:
             self._calm, level = None, LEVELS[max(1, self._level)]
         else:
@@ -239,7 +240,7 @@ class Machine:
         return dict(cpu=round(self._cpu.value or 0), gpu=None if gpu is None else round(gpu), memory=round(self._memory), level=level,
                     disks=[dict(name=name, load=round(load), **dict(zip(("free", "total"), self._space.get(name, (None, None))))) for name, load in self._disks],
                     network=self._network and dict(zip(("received", "sent"), map(round, self._network))),
-                    night=self._calm is not None and now - self._calm >= 60 * self._setting("night_after_minutes", 20),
+                    night=not (active or up or self._level == 3),
                     present=self._absence is None, playing=self._playing)
 
 

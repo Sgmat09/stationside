@@ -9,7 +9,7 @@ its long tasks is written above the door. When a session needs you, its dev walk
 
 - **Any AI can connect**: a small file, a command, a web request or an MCP server. Sessions of Claude Code are found on their own.
 - **The room shows the work**: a forge for builds, a firing range for tests, a star map for simulations, a photo set for images, a rocket for a push.
-- **It follows your computer**: quiet at rest, night when nothing has moved for a while, yellow alert when it is busy, red alert when it is flat out.
+- **It follows your computer**: quiet at rest, night when nobody is working or in the cafeteria any more, yellow alert when it is busy, red alert when it is flat out.
   Processor, graphics card, memory, disks (and the room left on them) and network each have their machine in the engine room; the options choose which ones you see.
 - **Who uses the most?** A golden lightning bolt and a figure point at the session that uses the most of the computer.
 - **A guide of the animations**: button “Animations”, bottom right. Every scene is played, with what it stands for.

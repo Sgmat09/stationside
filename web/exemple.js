@@ -2,7 +2,7 @@
 // real server (docs/PROTOCOL.md), without a server. The page reads EXEMPLE.lire(), and EXEMPLE.pas(dt) makes time pass.
 // Switches, to add to the address and to combine:
 //   regime=tranquille|normal|charge|fond   use of the PC (processor, graphics card, memory, disks and network follow)
-//   nuit=1                                 nothing has moved for twenty minutes
+//   nuit=1                                 nobody is working or in the cafeteria any more
 //   absent=1 · retour=1                    the human is away · comes back after RETOUR_A seconds
 //   genre=compile|essais|simule|jeu|images|envoi   every room at the same work; genre=tous: one per room
 //   evenement=fini|fini-grand|rate|rate-grand|memoire|memoire-grand   after EVENEMENT_A seconds; several, separated by commas

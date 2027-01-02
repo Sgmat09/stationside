@@ -11,7 +11,7 @@
   "max_rooms": 12,
   "sleep_after_hours": 24,
   "archive_days": 14,
-  "night_after_minutes": 20,
+  "night_after_minutes": 30,
   "away_after_minutes": 10,
   "sources": {
     "reports": true,

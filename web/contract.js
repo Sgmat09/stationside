@@ -12,7 +12,7 @@ const CONTRACT = (() => {
     agents: list(r.agents).map(a => ({ id: a.id, nom: a.name, geste: a.activity })), travaux: list(r.tasks).map(task) });
   return {
     put, pending,
-    settings: { language: 'auto', title: 'The studio', badge: '', yellow_alert: 55, red_alert: 85, max_rooms: 12, sleep_after_hours: 24, archive_days: 14, night_after_minutes: 20, away_after_minutes: 10,
+    settings: { language: 'auto', title: 'The studio', badge: '', yellow_alert: 55, red_alert: 85, max_rooms: 12, sleep_after_hours: 24, archive_days: 14, night_after_minutes: 30, away_after_minutes: 10,
       sources: { reports: true, claude_code: true }, sound: { on: false, volume: .5, alerts: true, waiting: true, finished: true, messages: true, arrivals: true, ambience: false },
       engine_room: { processor: true, graphics: true, memory: true, disks: true, space: true, network: true }, reserve_computer: true, can_reserve: true, use_computers: true, computers: 0, browser: 'auto', browsers: ['edge', 'chrome'] },   // until the engine gives them; the page opened as a file keeps these
     read(s) {

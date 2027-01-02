@@ -16,7 +16,7 @@ const GUIDE = (() => {
       [T('An orange “!” on the racks'), T('A task is stalled: it should be moving forward, but nothing is computing any more.'), 'montre=rien', 'release'],
       [T('The lightning bolt and the golden cable'), T('The session taking the most resources right now. The label says which one and how much.'), 'montre=rien', 'analysis'],
       [T('The break at the cafeteria'), T('The session has nothing to do: its dev is idle.'), 'montre=rien', '#cafe'],
-      [T('A bed in the crew quarters'), T('The session has been idle for more than half an hour: its dev goes to bed. At night, everyone who is idle sleeps here.'), 'montre=rien', '#equipage'],
+      [T('A bed in the crew quarters'), T('The session has been idle for quite a while (half an hour, by default): its dev leaves the cafeteria and goes to bed. At night, everyone who is idle sleeps here.'), 'montre=rien', '#equipage'],
       [T('The sleep pods'), T('Sessions with nothing new for a long time, at the far end of the crew quarters. Their dev wakes up as soon as they resume.'), 'montre=rien', '#eteintes']]],
     [T('The work of a session'), [
       [T('The forge'), T('The session is building: two arms put a small ship together, piece by piece, at the pace of the computation.'), 'genre=compile', 'website'],
@@ -43,7 +43,7 @@ const GUIDE = (() => {
       [T('Time to relax'), T('The PC is quiet: table football, chess, naps, and the robots clean up or dance.'), 'regime=tranquille', '#cafe'],
       [T('The yellow alert'), T('The PC is busy. You choose the level that sets it off in the options.'), 'montre=rien&regime=charge', '*'],
       [T('The red alert'), T('The PC is almost flat out: steam, red light, and everyone runs to their station.'), 'montre=rien&regime=fond', '*'],
-      [T('The night'), T('Nothing has been working for a while: the lights go down, everyone sleeps, a robot does its rounds.'), 'nuit=1', '*'],
+      [T('The night'), T('Nobody is working or in the cafeteria any more: the lights go down, everyone sleeps, a robot does its rounds.'), 'nuit=1', '*'],
       [T('The midnight snack'), T('Nothing to report, just for a smile: at night, a dev sometimes gets up for a snack. If the guard robot spots them, it chases them back to bed.'), 'montre=escapade&nuit=1', '*']]],
     [T('You'), [
       [T('At your desk'), T('You are at the computer.'), 'montre=rien', '#bureau'],

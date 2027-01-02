@@ -11,7 +11,7 @@ votre bureau ; quand elle a fini, il y dépose une note.
 - **Toute IA peut s'y raccorder** : un petit fichier, une commande, une requête web ou un serveur MCP. Les sessions de Claude Code sont trouvées toutes seules.
 - **La salle montre le travail** : une forge pour les compilations, un stand de tir pour les essais, une carte des étoiles pour les simulations, un
   plateau photo pour les images, une fusée pour un envoi.
-- **La station suit votre ordinateur** : calme au repos, nuit quand plus rien ne bouge depuis un moment, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
+- **La station suit votre ordinateur** : calme au repos, nuit quand plus personne ne travaille ni ne se trouve à la cafétéria, alerte jaune quand il est chargé, alerte rouge quand il est à fond.
   Processeur, carte graphique, mémoire, disques (et la place qu'il y reste) et réseau ont chacun leur machine dans la salle des machines ; les options choisissent
   celles que vous voyez.
 - **Qui prend le plus ?** Un éclair d'or et un chiffre désignent la session qui prend le plus de ressources.

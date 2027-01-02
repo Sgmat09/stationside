@@ -957,8 +957,8 @@ const rendre = p => { p.place = null; };
 const bulle = (p, texte, genre, d) => { if (p) p.bulle = { texte, genre, fin: temps+d }; };
 const raconte = (texte, entier) => { journalVie.unshift({ texte, h: etat.heure, entier }); journalVie.length = Math.min(journalVie.length, 3); etatChange = true; };
 
-// Idle: the cafeteria, then a bed after half an hour; at night, right away
-const REPOS_LONG = 1800, auLit = e => e.etat === 'repos' && (etat.pc.nuit || e.pose !== null && etat.maintenant-e.pose > REPOS_LONG);
+// Idle: the cafeteria, then a bed after half an hour (night_after_minutes). When nobody works nor is in the cafeteria any more, it is night
+const auLit = e => e.etat === 'repos' && (etat.pc.nuit || e.pose !== null && etat.maintenant-e.pose > CONTRACT.settings.night_after_minutes*60);
 // Whoever needs an answer waits at the desk; at night, they leave a note with the question there (notes.js) and go to bed
 const lieuVoulu = e => e.etat === 'attend' ? etat.pc.nuit ? 'lits' : 'bureau' : e.etat !== 'repos' ? 'salle' : auLit(e) ? 'lits' : 'cafe';
 // Where this dev wants to be. A session silent for a few seconds between two actions does not send it to the cafeteria.
@@ -1262,7 +1262,7 @@ function contenuFiche() {
   if (ouvert === '#bureau') { const a = E.filter(q => q.etat === 'attend'); return `<h2>${T('Your desk')}</h2><div class="st c-or">${a.length ? T('Someone is waiting for you') : T('Nobody is waiting for you')}</div>${pcPris ? `<div class="geste">${ech(phrasePC())}</div>` : ''}`+a.map(q => bloc(q, (q.question ? `<p>${ech(abrege(q.question, 400))}</p>` : '')+`<p class="r-alerte">${q.depuis ? T`Waiting for you for ${ech(q.depuis)}` : MOTS.attend}</p>`)).join('')+(NOTES.panne ? '' : NOTES.liste()); }
   if (ouvert === '#machines') return ficheMachines();   // machines.js
   if (ouvert === '#quartiers') return `<h2>${T('Your quarters')}</h2><div class="st c-or">${etat.pc.present ? T('You are at the computer') : T('You are resting')}</div><div class="bloc"><p>${T`Your character comes to lie down here when you have not touched anything for ${CONTRACT.settings.away_after_minutes} min.`}</p></div>`;
-  if (ouvert === '#equipage') { const a = E.filter(q => lieuVoulu(q) === 'lits'); return `<h2>${T('Crew quarters')}</h2><div class="st c-repos">${a.length ? etat.pc.nuit ? T('At night, everyone who is idle sleeps here') : T('Idle for more than half an hour') : T('Nobody in bed')}</div>`+a.map(q => bloc(q, `<p>${q.etat === 'attend' ? T('Waiting for you') : q.depuis ? T`Idle for ${ech(q.depuis)}` : T('Idle')}</p>`)).join(''); }
+  if (ouvert === '#equipage') { const a = E.filter(q => lieuVoulu(q) === 'lits'); return `<h2>${T('Crew quarters')}</h2><div class="st c-repos">${a.length ? etat.pc.nuit ? T('At night, everyone who is idle sleeps here') : T('Idle for quite a while') : T('Nobody in bed')}</div>`+a.map(q => bloc(q, `<p>${q.etat === 'attend' ? T('Waiting for you') : q.depuis ? T`Idle for ${ech(q.depuis)}` : T('Idle')}</p>`)).join(''); }
   const a = E.filter(q => lieuVoulu(q) === 'cafe'); return `<h2>${T('Cafeteria')}</h2><div class="st c-repos">${a.length ? T('Sessions with no task in progress') : T('Nobody on a break')}</div>`+a.map(q => bloc(q, `<p>${q.depuis ? T`Idle for ${ech(q.depuis)}` : MOTS.repos}</p>`)).join('');
 }
 const remplitFiche = () => metHTML($('fichein'), contenuFiche());
