@@ -27,9 +27,9 @@ const VIE = (() => {
     p.lieu = 'route'; yield* lever(p); p.mode = 'debout'; if (!tant()) return; bulle(p, T('A little hungry…'), '', 2.4); p.geste = 'furtif'; let la = yield* aller(p, c.x+.55, c.z, { v: .95, tant: calme });
     if (la) { yield* tourner(p, Math.PI); p.geste = null; p.mode = 'cafe'; yield* attendre(p, 1.6, calme); p.mode = 'debout'; if (calme()) { p.encas = 1+Math.floor(p.al()*3); if (E.garde === null && (DEMO || p.al() < .6)) { bulle(p, T('Clink!'), 'caisse rate', 1.3); E.phase = 'bruit'; E.garde = persos.find(q => q.role === 'ronde' && q.outil === 'lampe' && q.vue) || null; } }
       yield* attendre(p, 1.4, calme); if (calme()) { bulle(p, T('Yum…'), 'ok', 1.8); p.geste = 'grignote'; yield* attendre(p, 5, calme); } }
-    const q = place(p, 'lits'); if (calme()) { p.geste = 'grignote'; yield* aller(p, q.ax, q.az, { v: 1.05, tant: calme }); }
+    const q = place(p, 'lits'); if (calme()) { p.geste = 'grignote'; yield* aller(p, q.ax, q.az+.55, { v: 1.05, tant: calme }); }
     if (tant() && E.phase === 'vu') yield* fuit(p, q, tant);
-    p.geste = null; p.y = 0;
+    if (!p.couchette) { p.geste = null; p.y = 0; }   // chased, they are already in bed: do not put them back on the floor
   }
   function* fuit(p, q, tant) {
     p.geste = 'detale'; bulle(p, T('Oops!'), 'caisse rate', 1.3); for (let t = 0; t < .45; t += p.dt) { p.y = .22*Math.sin(Math.PI*Math.min(1, t/.4)); yield; } p.y = 0;
@@ -87,7 +87,7 @@ const VIE = (() => {
     pas(dt) { for (let i = saluts.length-1; i >= 0; i--) if (temps > saluts[i].fin) { if (saluts[i].geste === 'salue' || saluts[i].genre === 'robot' && saluts[i].geste === 'leve') saluts[i].geste = null; saluts.splice(i, 1); }
       if (pcPris && !E.p || reduit && !E.p) return; pasEscapade(dt); pasVie(dt); },
     dessine() { // what they took: a biscuit, a doughnut or a slice of pie
-      const p = E.p; if (!p || !p.encas || !p.vue || !p.mainD) return; const d = p.mainD, M = RY(TR(ID, p.x+p.ox+p.ex, p.y, p.z+p.oz+p.ez), p.r); for (let i = 0; i < 9; i++) M[i] *= p.echelle; const m = RX(TR(M, d[0]+.03, d[1]+.07, d[2]+.07), .9);
+      const p = E.p; if (!p || !p.encas || !p.vue || !p.mainD || p.couche > .9) return; const d = p.mainD; let M = RY(TR(ID, p.x+p.ox+p.ex, p.y, p.z+p.oz+p.ez), p.r); for (let i = 0; i < 9; i++) M[i] *= p.echelle; if (p.couche) M = RX(M, -Math.PI/2*p.couche); const m = RX(TR(M, d[0]+.03, d[1]+.07, d[2]+.07), .9);   // the snack follows the body as it lies down, then goes under the blanket
       if (p.encas === 1) { V.cyl(m, 0, 0, 0, .095, .03, .01, 0xd9a05a); for (let i = 0; i < 5; i++) V.boule(m, .055*Math.cos(i*1.3), .032, .055*Math.sin(i*1.3), .014, 0x4a2c1a); } else if (p.encas === 2) { V.cyl(m, 0, 0, 0, .10, .05, .022, 0xe2a860); V.cyl(m, 0, .035, 0, .092, .022, .01, 0xf08ab0); V.cyl(m, 0, .05, 0, .034, .012, .004, 0x8a5a34); } else { V.boite(m, 0, 0, 0, .15, .045, .17, .015, 0xd9a05a); V.boite(m, 0, .04, 0, .13, .025, .14, .01, 0xd9574e); }
     }
   });
